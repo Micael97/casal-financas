@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/ui.js — Renderização Tema Dark das 4 abas, Cartões do Casal e Modais
+   js/ui.js — Renderização Modo Claro + Modo Escuro das 4 abas, Cartões e Modais
    ========================================================================== */
 
 let currentModalSubmit = null;
@@ -19,13 +19,22 @@ function showToast(msg) {
   }, 2600);
 }
 
+function applyTheme(theme) {
+  const isDark = theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  const label = document.getElementById('themeToggleLabel');
+  const icon = document.getElementById('themeToggleIcon');
+  if (label) label.textContent = isDark ? 'Claro' : 'Escuro';
+  if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+}
+
 function openModal(title, fieldsHtml, onSubmit) {
   document.getElementById('modalTitle').textContent = title;
   const form = document.getElementById('modalForm');
   form.innerHTML = fieldsHtml + `
-    <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
-      <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs sm:text-sm font-semibold">Cancelar</button>
-      <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold shadow-sm">Salvar</button>
+    <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+      <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold">Cancelar</button>
+      <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 hover:bg-slate-800 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm">Salvar</button>
     </div>
   `;
   currentModalSubmit = onSubmit;
@@ -47,8 +56,8 @@ function ownerSelectHtml(selected, activeProfile) {
   const def = selected || activeProfile;
   return `
     <div>
-      <label class="block text-xs font-semibold text-slate-300 mb-1">Responsável / Perfil</label>
-      <select name="owner" class="w-full px-3 py-2 rounded-xl border border-slate-700 text-sm bg-slate-800 text-slate-100">
+      <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Responsável / Perfil</label>
+      <select name="owner" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
         <option value="Casal" ${def === 'Casal' ? 'selected' : ''}>Casal</option>
         <option value="Micael" ${def === 'Micael' ? 'selected' : ''}>Micael</option>
         <option value="Adria" ${def === 'Adria' ? 'selected' : ''}>Adria</option>
@@ -58,16 +67,20 @@ function ownerSelectHtml(selected, activeProfile) {
 }
 
 function updateHeaderAndTabs(appState) {
+  applyTheme(appState.settings.theme || 'light');
+
   document.querySelectorAll('.profile-pill').forEach(btn => {
     const isActive = btn.dataset.profile === appState.activeProfile;
     btn.classList.toggle('active', isActive);
-    btn.classList.toggle('text-slate-300', !isActive);
+    btn.classList.toggle('text-slate-600', !isActive);
+    btn.classList.toggle('dark:text-slate-300', !isActive);
   });
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
     const isActive = btn.dataset.tab === appState.activeTab;
     btn.classList.toggle('active', isActive);
-    btn.classList.toggle('text-slate-300', !isActive);
+    btn.classList.toggle('text-slate-600', !isActive);
+    btn.classList.toggle('dark:text-slate-300', !isActive);
   });
 
   document.querySelectorAll('.tab-panel').forEach(panel => {
@@ -116,45 +129,45 @@ function renderSaldoTab(appState) {
   document.getElementById('saldoKpiGrid').innerHTML = `
     <div class="card-surface p-4">
       <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-slate-400">Receita Mensal</span>
-        <span class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400"><i data-lucide="arrow-down-left" class="w-4 h-4"></i></span>
+        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Receita Mensal</span>
+        <span class="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"><i data-lucide="arrow-down-left" class="w-4 h-4"></i></span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-slate-100">${formatBRL(snap.totalIncome)}</p>
-      <p class="text-xs text-slate-400 mt-1">Entradas de ${escapeHtml(appState.activeProfile)}</p>
+      <p class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(snap.totalIncome)}</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Entradas de ${escapeHtml(appState.activeProfile)}</p>
     </div>
 
     <div class="card-surface p-4">
       <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-slate-400">Total Comprometido</span>
-        <span class="p-1.5 rounded-lg bg-rose-500/15 text-rose-400"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></span>
+        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Comprometido</span>
+        <span class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-slate-100">${formatBRL(snap.totalOutflow)}</p>
-      <p class="text-xs text-slate-400 mt-1">${snap.totalIncome > 0 ? Math.round((snap.totalOutflow / snap.totalIncome) * 100) : 0}% da receita mensal</p>
+      <p class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${snap.totalIncome > 0 ? Math.round((snap.totalOutflow / snap.totalIncome) * 100) : 0}% da receita mensal</p>
     </div>
 
-    <div class="card-surface p-4 ${isPositive ? 'border-emerald-500/40 bg-emerald-950/30' : 'border-rose-500/40 bg-rose-950/30'}">
+    <div class="card-surface p-4 ${isPositive ? 'border-emerald-200 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/35' : 'border-rose-200 dark:border-rose-500/40 bg-rose-50/50 dark:bg-rose-950/35'}">
       <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold ${isPositive ? 'text-emerald-300' : 'text-rose-300'}">Saldo Líquido Atual</span>
-        <span class="p-1.5 rounded-lg ${isPositive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+        <span class="text-xs font-semibold ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">Saldo Líquido Atual</span>
+        <span class="p-1.5 rounded-lg ${isPositive ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'}">
           <i data-lucide="${isPositive ? 'trending-up' : 'alert-triangle'}" class="w-4 h-4"></i>
         </span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold ${isPositive ? 'text-emerald-400' : 'text-rose-400'}">${formatBRL(snap.netBalance)}</p>
-      <p class="text-xs ${isPositive ? 'text-emerald-300' : 'text-rose-300'} mt-1 font-medium">
+      <p class="text-xl sm:text-2xl font-extrabold ${isPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(snap.netBalance)}</p>
+      <p class="text-xs ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'} mt-1 font-medium">
         ${meetsGoal ? 'No Verde! Sobra para investir.' : isPositive ? `Faltam ${formatBRL(snap.goal - snap.netBalance)} p/ meta.` : 'No Vermelho — ação imediata.'}
       </p>
     </div>
 
-    <div class="card-surface p-4 border-teal-500/35 bg-gradient-to-br from-slate-900 to-teal-950/40">
+    <div class="card-surface p-4 border-teal-200 dark:border-teal-500/35 bg-gradient-to-br from-white to-teal-50/50 dark:from-slate-900 dark:to-teal-950/40">
       <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-teal-300">Meta Conta Conjunta</span>
-        <span class="p-1.5 rounded-lg bg-teal-500/20 text-teal-300"><i data-lucide="piggy-bank" class="w-4 h-4"></i></span>
+        <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">Meta Conta Conjunta</span>
+        <span class="p-1.5 rounded-lg bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300"><i data-lucide="piggy-bank" class="w-4 h-4"></i></span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-teal-300">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-400">/mês</span></p>
-      <div class="w-full bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
-        <div class="bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${goalProgress.toFixed(0)}%"></div>
+      <p class="text-xl sm:text-2xl font-extrabold text-teal-800 dark:text-teal-300">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
+      <div class="w-full bg-teal-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
+        <div class="bg-teal-600 dark:bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${goalProgress.toFixed(0)}%"></div>
       </div>
-      <p class="text-[11px] text-teal-300 mt-1 font-medium">${goalProgress.toFixed(0)}% da meta coberta hoje</p>
+      <p class="text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium">${goalProgress.toFixed(0)}% da meta coberta hoje</p>
     </div>
   `;
 
@@ -209,23 +222,23 @@ function renderSaldoTab(appState) {
     lossContainer.innerHTML = `
       <div>
         <div class="flex items-center gap-2">
-          <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-500 text-white">${escapeHtml(topLoss.type)}</span>
-          <span class="text-xs font-medium text-slate-400">${escapeHtml(topLoss.owner)}</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-600 dark:bg-rose-500 text-white">${escapeHtml(topLoss.type)}</span>
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(topLoss.owner)}</span>
         </div>
-        <h4 class="text-lg font-extrabold text-slate-100 mt-1.5">${escapeHtml(topLoss.title)}</h4>
-        <p class="text-2xl font-extrabold text-rose-400 mt-0.5">${formatBRL(topLoss.monthlyHit)}<span class="text-xs font-medium text-slate-400">/mês de impacto</span></p>
-        <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(topLoss.reason)}</p>
+        <h4 class="text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-1.5">${escapeHtml(topLoss.title)}</h4>
+        <p class="text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">${formatBRL(topLoss.monthlyHit)}<span class="text-xs font-medium text-slate-500 dark:text-slate-400">/mês de impacto</span></p>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(topLoss.reason)}</p>
       </div>
       ${secondLoss ? `
-        <div class="p-3 rounded-xl bg-slate-900/80 border border-rose-500/25 text-xs text-slate-300">
-          <span class="font-bold text-slate-100">2º maior vazamento:</span> ${escapeHtml(secondLoss.title)} (${escapeHtml(secondLoss.owner)}) &mdash; <strong class="text-rose-400">${formatBRL(secondLoss.monthlyHit)}/mês</strong>.
+        <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-rose-200/80 dark:border-rose-500/25 text-xs text-slate-700 dark:text-slate-300">
+          <span class="font-bold text-slate-900 dark:text-slate-100">2º maior vazamento:</span> ${escapeHtml(secondLoss.title)} (${escapeHtml(secondLoss.owner)}) &mdash; <strong class="text-rose-600 dark:text-rose-400">${formatBRL(secondLoss.monthlyHit)}/mês</strong>.
         </div>
       ` : ''}
     `;
   } else {
     lossShareBadge.textContent = 'Sob controle';
     lossContainer.innerHTML = `
-      <div class="p-4 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-200 text-sm">
+      <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200 text-sm">
         <strong>Excelente!</strong> Não há dívidas ativas ou gastos estourando o limite neste perfil. Mantenha o aporte de ${formatBRL(snap.goal)}/mês na conta conjunta.
       </div>
     `;
@@ -235,13 +248,13 @@ function renderSaldoTab(appState) {
   const statusBadge = document.getElementById('redToGreenStatusBadge');
   if (meetsGoal) {
     statusBadge.textContent = 'NO VERDE';
-    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30';
   } else if (isPositive) {
     statusBadge.textContent = 'EM TRANSIÇÃO';
-    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30';
   } else {
     statusBadge.textContent = 'NO VERMELHO';
-    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30';
+    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30';
   }
 
   const steps = [];
@@ -285,20 +298,20 @@ function renderSaldoTab(appState) {
   });
 
   const colorMap = {
-    amber: 'bg-amber-950/35 text-amber-300 border-amber-500/30',
-    emerald: 'bg-emerald-950/35 text-emerald-300 border-emerald-500/30',
-    rose: 'bg-rose-950/35 text-rose-300 border-rose-500/30',
-    teal: 'bg-teal-950/35 text-teal-300 border-teal-500/30'
+    amber: 'bg-amber-50 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
+    emerald: 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30',
+    rose: 'bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
+    teal: 'bg-teal-50 dark:bg-teal-950/35 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-500/30'
   };
 
   document.getElementById('actionPlanList').innerHTML = steps.map((s, idx) => `
     <div class="flex items-start gap-3 p-3 rounded-xl border ${colorMap[s.color]}">
-      <div class="w-7 h-7 rounded-lg bg-slate-900/90 border border-slate-700 flex items-center justify-center shrink-0 font-bold text-xs">
+      <div class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 font-bold text-xs">
         ${idx + 1}
       </div>
       <div class="text-xs sm:text-sm">
-        <p class="font-bold text-slate-100">${escapeHtml(s.title)}</p>
-        <p class="text-slate-300 mt-0.5 leading-snug">${escapeHtml(s.desc)}</p>
+        <p class="font-bold text-slate-900 dark:text-slate-100">${escapeHtml(s.title)}</p>
+        <p class="text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">${escapeHtml(s.desc)}</p>
       </div>
     </div>
   `).join('');
@@ -341,25 +354,25 @@ function renderSaldoTab(appState) {
   const payoffContainer = document.getElementById('payoffRecsList');
   if (allActiveDebts.length === 0) {
     payoffContainer.innerHTML = `
-      <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-sm text-emerald-200">
+      <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 text-sm text-emerald-800 dark:text-emerald-200">
         Parabéns! Nenhuma dívida pendente encontrada para <strong>${escapeHtml(appState.activeProfile)}</strong>.
       </div>
     `;
   } else {
     payoffContainer.innerHTML = allActiveDebts.slice(0, 4).map(d => `
-      <div class="p-3.5 rounded-xl border ${d.isNear ? 'border-amber-500/40 bg-amber-950/25' : 'border-slate-800 bg-slate-900/60'}">
+      <div class="p-3.5 rounded-xl border ${d.isNear ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/25' : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60'}">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-bold text-slate-100">${escapeHtml(d.name)}</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(d.owner)}</span>
-            ${d.isNear ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">PERTO DE QUITAR</span>` : ''}
+            <span class="text-xs font-bold text-slate-900 dark:text-slate-100">${escapeHtml(d.name)}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(d.owner)}</span>
+            ${d.isNear ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
           </div>
-          <span class="text-xs font-bold text-slate-200">${d.remainingInstallments}x rest.</span>
+          <span class="text-xs font-bold text-slate-800 dark:text-slate-200">${d.remainingInstallments}x rest.</span>
         </div>
-        <p class="text-xs text-slate-300 mt-1.5">
+        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
           ${d.isNear
-            ? `<strong>Recomendação:</strong> Restam só <strong class="text-amber-300">${formatBRL(d.remainingBalance)}</strong>. Antecipe a quitação para pedir desconto nos juros e liberar <strong class="text-emerald-300">${formatBRL(d.installment)}/mês</strong> no caixa.`
-            : `<strong>Juros ${d.rate}% a.m.:</strong> Evite atrasar. Assim que quitar as menores, direcione a sobra para abater o saldo restante de <strong class="text-slate-100">${formatBRL(d.remainingBalance)}</strong>.`
+            ? `<strong>Recomendação:</strong> Restam só <strong class="text-amber-800 dark:text-amber-300">${formatBRL(d.remainingBalance)}</strong>. Antecipe a quitação para pedir desconto nos juros e liberar <strong class="text-emerald-700 dark:text-emerald-300">${formatBRL(d.installment)}/mês</strong> no caixa.`
+            : `<strong>Juros ${d.rate}% a.m.:</strong> Evite atrasar. Assim que quitar as menores, direcione a sobra para abater o saldo restante de <strong class="text-slate-900 dark:text-slate-100">${formatBRL(d.remainingBalance)}</strong>.`
           }
         </p>
       </div>
@@ -373,12 +386,12 @@ function renderSaldoTab(appState) {
   const overLimit = snap.totalOutflow > snap.spendingLimitValue;
   document.getElementById('limitComparisonBar').innerHTML = `
     <div class="flex justify-between text-xs mb-1">
-      <span class="text-slate-400">Gasto atual: <strong class="text-slate-100">${formatBRL(snap.totalOutflow)}</strong></span>
-      <span class="font-bold ${overLimit ? 'text-rose-400' : 'text-emerald-400'}">
+      <span class="text-slate-600 dark:text-slate-400">Gasto atual: <strong class="text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</strong></span>
+      <span class="font-bold ${overLimit ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">
         ${overLimit ? `Excedeu ${formatBRL(snap.totalOutflow - snap.spendingLimitValue)}` : `Dentro do teto (folga ${formatBRL(snap.spendingLimitValue - snap.totalOutflow)})`}
       </span>
     </div>
-    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+    <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
       <div class="h-2.5 rounded-full transition-all duration-300 ${overLimit ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${Math.min(100, usedPctOfLimit)}%"></div>
     </div>
   `;
@@ -387,22 +400,22 @@ function renderSaldoTab(appState) {
   const greenPill = document.getElementById('greenMonthPill');
   if (proj.firstGreenMonth) {
     greenPill.textContent = `Meta R$ ${snap.goal}/mês atingida em: ${proj.firstGreenMonth}`;
-    greenPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 self-start sm:self-auto';
+    greenPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 self-start sm:self-auto';
   } else {
     greenPill.textContent = 'Ative cortes ou negocie juros para virar verde';
-    greenPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 self-start sm:self-auto';
+    greenPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 self-start sm:self-auto';
   }
 
   document.getElementById('projectionTableBody').innerHTML = proj.rows.map(r => `
-    <tr class="hover:bg-slate-800/50 transition">
-      <td class="py-2.5 px-3 font-semibold text-slate-200">${r.label}</td>
-      <td class="py-2.5 px-3 text-right text-slate-400">${formatBRL(r.income)}</td>
-      <td class="py-2.5 px-3 text-right text-slate-300 font-medium">${formatBRL(r.outflow)}</td>
-      <td class="py-2.5 px-3 text-right font-bold ${r.balance >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatBRL(r.balance)}</td>
-      <td class="py-2.5 px-3 text-right font-semibold text-teal-400">${formatBRL(r.monthlyContribution)}</td>
-      <td class="py-2.5 px-3 text-right font-bold text-slate-100">${formatBRL(r.accumulatedInvestment)}</td>
+    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+      <td class="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">${r.label}</td>
+      <td class="py-2.5 px-3 text-right text-slate-600 dark:text-slate-400">${formatBRL(r.income)}</td>
+      <td class="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 font-medium">${formatBRL(r.outflow)}</td>
+      <td class="py-2.5 px-3 text-right font-bold ${r.balance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(r.balance)}</td>
+      <td class="py-2.5 px-3 text-right font-semibold text-teal-700 dark:text-teal-400">${formatBRL(r.monthlyContribution)}</td>
+      <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">${formatBRL(r.accumulatedInvestment)}</td>
       <td class="py-2.5 px-3 text-center">
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.isGreen ? 'bg-emerald-500/20 text-emerald-300' : r.balance >= 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'}">
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.isGreen ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : r.balance >= 0 ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'}">
           ${r.isGreen ? 'Verde' : r.balance >= 0 ? 'Positivo' : 'Vermelho'}
         </span>
       </td>
@@ -420,22 +433,22 @@ function renderDespesasTab(appState) {
   // 1. Receitas
   const incContainer = document.getElementById('incomeList');
   if (incomes.length === 0) {
-    incContainer.innerHTML = `<p class="text-sm text-slate-400 col-span-3">Nenhuma receita cadastrada para ${escapeHtml(appState.activeProfile)}.</p>`;
+    incContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 col-span-3">Nenhuma receita cadastrada para ${escapeHtml(appState.activeProfile)}.</p>`;
   } else {
     incContainer.innerHTML = incomes.map(inc => `
-      <div class="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-950/25 flex items-center justify-between gap-2">
+      <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/25 flex items-center justify-between gap-2">
         <div>
           <div class="flex items-center gap-1.5">
-            <span class="text-sm font-bold text-slate-100">${escapeHtml(inc.name)}</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-900 border border-emerald-500/30 text-emerald-300">${escapeHtml(inc.owner)}</span>
+            <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(inc.name)}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">${escapeHtml(inc.owner)}</span>
           </div>
-          <p class="text-base font-extrabold text-emerald-400 mt-1">${formatBRL(inc.amount)}</p>
+          <p class="text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(inc.amount)}</p>
         </div>
         <div class="flex items-center gap-1">
-          <button type="button" data-action="edit-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800" title="Editar">
+          <button type="button" data-action="edit-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar">
             <i data-lucide="pencil" class="w-4 h-4"></i>
           </button>
-          <button type="button" data-action="delete-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800" title="Excluir">
+          <button type="button" data-action="delete-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </div>
@@ -450,60 +463,60 @@ function renderDespesasTab(appState) {
   if (totalCardsBadge) totalCardsBadge.textContent = `Limite total: ${formatBRL(totalBankLimit)}`;
 
   if (cards.length === 0) {
-    cardsContainer.innerHTML = `<p class="text-sm text-slate-400 md:col-span-3">Nenhum cartão cadastrado para ${escapeHtml(appState.activeProfile)}.</p>`;
+    cardsContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 md:col-span-3">Nenhum cartão cadastrado para ${escapeHtml(appState.activeProfile)}.</p>`;
   } else {
     cardsContainer.innerHTML = cards.map(card => {
       const u = computeCardUsage(card, appState.expenses);
       return `
-        <div class="p-4 rounded-xl border ${u.isOverBank ? 'border-rose-500/60 bg-rose-950/25' : u.isOverSafe ? 'border-amber-500/45 bg-amber-950/20' : 'border-slate-800 bg-slate-900/70'} flex flex-col justify-between gap-3">
+        <div class="p-4 rounded-xl border ${u.isOverBank ? 'border-rose-300 dark:border-rose-500/60 bg-rose-50/40 dark:bg-rose-950/25' : u.isOverSafe ? 'border-amber-300 dark:border-amber-500/45 bg-amber-50/40 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70'} flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-extrabold text-slate-100">${escapeHtml(card.name)}</span>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(card.owner)}</span>
+                  <span class="text-sm font-extrabold text-slate-900 dark:text-slate-100">${escapeHtml(card.name)}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">${escapeHtml(card.owner)}</span>
                 </div>
-                <p class="text-[11px] text-slate-400 mt-0.5">
-                  Limite do banco: <strong class="text-slate-200">${formatBRL(card.bankLimit)}</strong>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Limite do banco: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(card.bankLimit)}</strong>
                   ${card.closingDay ? ` &bull; Fecha dia ${card.closingDay}` : ''}
                 </p>
               </div>
               <div class="flex items-center gap-1">
-                <button type="button" data-action="edit-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800" title="Editar cartão">
+                <button type="button" data-action="edit-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar cartão">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                 </button>
-                <button type="button" data-action="delete-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800" title="Excluir cartão">
+                <button type="button" data-action="delete-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir cartão">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
-              <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2">
-                <span class="text-slate-400 block text-[11px]">Fatura mensal est.</span>
-                <strong class="text-slate-100">${formatBRL(u.monthlyCommitted)}</strong>
+              <div class="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
+                <span class="text-slate-500 dark:text-slate-400 block text-[11px]">Fatura mensal est.</span>
+                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(u.monthlyCommitted)}</strong>
               </div>
-              <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2">
-                <span class="text-slate-400 block text-[11px]">Limite livre banco</span>
-                <strong class="${u.isOverBank ? 'text-rose-400' : 'text-emerald-400'}">${formatBRL(u.remainingBankLimit)}</strong>
+              <div class="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
+                <span class="text-slate-500 dark:text-slate-400 block text-[11px]">Limite livre banco</span>
+                <strong class="${u.isOverBank ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${formatBRL(u.remainingBankLimit)}</strong>
               </div>
             </div>
 
             <div class="mt-2.5">
               <div class="flex justify-between text-[11px] mb-1">
-                <span class="text-slate-400">Uso do limite total (${u.linkedCount} lanç.)</span>
-                <span class="${u.isOverBank ? 'text-rose-400 font-bold' : 'text-slate-300 font-semibold'}">${u.bankLimitPct.toFixed(0)}%</span>
+                <span class="text-slate-500 dark:text-slate-400">Uso do limite total (${u.linkedCount} lanç.)</span>
+                <span class="${u.isOverBank ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-700 dark:text-slate-300 font-semibold'}">${u.bankLimitPct.toFixed(0)}%</span>
               </div>
-              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-1.5 rounded-full ${u.isOverBank ? 'bg-rose-500' : u.isOverSafe ? 'bg-amber-400' : 'bg-emerald-500'}" style="width: ${u.bankLimitPct}%"></div>
+              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-1.5 rounded-full ${u.isOverBank ? 'bg-rose-500' : u.isOverSafe ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${u.bankLimitPct}%"></div>
               </div>
             </div>
           </div>
 
           ${card.safeLimit > 0 ? `
-            <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
-              <span class="text-slate-400">Teto seguro casal: <strong class="text-slate-200">${formatBRL(card.safeLimit)}/mês</strong></span>
-              <span class="font-bold ${u.isOverSafe ? 'text-amber-400' : 'text-emerald-400'}">
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px]">
+              <span class="text-slate-500 dark:text-slate-400">Teto seguro casal: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(card.safeLimit)}/mês</strong></span>
+              <span class="font-bold ${u.isOverSafe ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}">
                 ${u.isOverSafe ? `Passou ${formatBRL(Math.abs(u.remainingSafeLimit))}` : `Folga ${formatBRL(u.remainingSafeLimit)}`}
               </span>
             </div>
@@ -524,12 +537,12 @@ function renderDespesasTab(appState) {
 
   const expContainer = document.getElementById('expenseList');
   if (filteredExp.length === 0) {
-    expContainer.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">Nenhuma despesa encontrada com esses filtros para ${escapeHtml(appState.activeProfile)}.</p>`;
+    expContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">Nenhuma despesa encontrada com esses filtros para ${escapeHtml(appState.activeProfile)}.</p>`;
   } else {
     const payBadgeStyle = {
-      'Cartão': 'bg-purple-500/20 text-purple-300 border border-purple-500/30',
-      'Pix': 'bg-teal-500/20 text-teal-300 border border-teal-500/30',
-      'Boleto': 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+      'Cartão': 'bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30',
+      'Pix': 'bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30',
+      'Boleto': 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30'
     };
 
     expContainer.innerHTML = filteredExp.map(exp => {
@@ -543,31 +556,31 @@ function renderDespesasTab(appState) {
       const methodLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
 
       return `
-        <div class="p-4 rounded-xl border ${isOver ? 'border-rose-500/45 bg-rose-950/20' : exp.isDebt ? 'border-amber-500/35 bg-amber-950/15' : 'border-slate-800 bg-slate-900/60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="p-4 rounded-xl border ${isOver ? 'border-rose-300 dark:border-rose-500/45 bg-rose-50/40 dark:bg-rose-950/25' : exp.isDebt ? 'border-amber-200 dark:border-amber-500/35 bg-amber-50/30 dark:bg-amber-950/15' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex-1 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-bold text-slate-100">${escapeHtml(exp.name)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(exp.owner)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-500/20 text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-500/20 text-blue-300' : 'bg-amber-500/20 text-amber-300'}">${escapeHtml(exp.category)}</span>
+              <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(exp.name)}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(exp.owner)}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${escapeHtml(methodLabel)}</span>
-              ${isOver ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(exp.amount - exp.limit)})</span>` : ''}
-              ${exp.isDebt && exp.remainingMonths <= 2 && exp.remainingMonths > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">PERTO DE QUITAR</span>` : ''}
+              ${isOver ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(exp.amount - exp.limit)})</span>` : ''}
+              ${exp.isDebt && exp.remainingMonths <= 2 && exp.remainingMonths > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
             </div>
 
             ${exp.isDebt ? `
-              <div class="text-xs text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>Parcelas restantes: <strong class="text-slate-200">${exp.remainingMonths}x</strong></span>
-                <span>Juros: <strong class="text-slate-200">${exp.interestRate}% a.m.</strong></span>
-                <span>IOF: <strong class="text-slate-200">${exp.hasIof ? formatBRL(debtInfo.totalIof) : 'Isento'}</strong></span>
-                <span>Encargos totais est.: <strong class="text-rose-400">${formatBRL(debtInfo.totalInterest + debtInfo.totalIof)}</strong></span>
+              <div class="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>Parcelas restantes: <strong class="text-slate-900 dark:text-slate-200">${exp.remainingMonths}x</strong></span>
+                <span>Juros: <strong class="text-slate-900 dark:text-slate-200">${exp.interestRate}% a.m.</strong></span>
+                <span>IOF: <strong class="text-slate-900 dark:text-slate-200">${exp.hasIof ? formatBRL(debtInfo.totalIof) : 'Isento'}</strong></span>
+                <span>Encargos totais est.: <strong class="text-rose-700 dark:text-rose-400">${formatBRL(debtInfo.totalInterest + debtInfo.totalIof)}</strong></span>
               </div>
             ` : exp.limit > 0 ? `
               <div class="max-w-md space-y-1">
-                <div class="flex justify-between text-[11px] text-slate-400">
-                  <span>Teto recomendado: <strong class="text-slate-200">${formatBRL(exp.limit)}</strong></span>
-                  <span class="${isOver ? 'text-rose-400 font-bold' : 'text-emerald-400 font-semibold'}">${Math.round((exp.amount / exp.limit) * 100)}% do limite</span>
+                <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>Teto recomendado: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(exp.limit)}</strong></span>
+                  <span class="${isOver ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'}">${Math.round((exp.amount / exp.limit) * 100)}% do limite</span>
                 </div>
-                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                   <div class="h-1.5 rounded-full ${isOver ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
                 </div>
               </div>
@@ -576,18 +589,18 @@ function renderDespesasTab(appState) {
 
           <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
             <div class="text-left sm:text-right">
-              <p class="text-base font-extrabold text-slate-100">${formatBRL(exp.amount)}<span class="text-[11px] font-normal text-slate-400">/mês</span></p>
+              <p class="text-base font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(exp.amount)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/mês</span></p>
             </div>
             <div class="flex items-center gap-1">
               ${exp.isDebt && exp.remainingMonths > 0 ? `
-                <button type="button" data-action="pay-expense-debt" data-id="${exp.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition" title="Registrar 1 parcela paga">
+                <button type="button" data-action="pay-expense-debt" data-id="${exp.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-500/30 transition" title="Registrar 1 parcela paga">
                   -1 Parc.
                 </button>
               ` : ''}
-              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800" title="Editar">
+              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
                 <i data-lucide="pencil" class="w-4 h-4"></i>
               </button>
-              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800" title="Excluir">
+              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
@@ -606,23 +619,23 @@ function renderComprasTab(appState) {
 
   const alertBox = document.getElementById('comprasAdvisorAlert');
   if (snap.netBalance < snap.goal || hasHighDebt) {
-    alertBox.className = 'rounded-2xl p-4 border border-amber-500/35 bg-amber-950/30 flex items-start gap-3 text-xs sm:text-sm text-amber-100';
+    alertBox.className = 'rounded-2xl p-4 border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/30 flex items-start gap-3 text-xs sm:text-sm text-amber-950 dark:text-amber-100';
     alertBox.innerHTML = `
-      <i data-lucide="shield-alert" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+      <i data-lucide="shield-alert" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
       <div>
-        <p class="font-bold text-amber-200">Conselho Financeiro: segure parcelamentos novos por enquanto</p>
-        <p class="mt-0.5 text-amber-100/85">
+        <p class="font-bold text-amber-900 dark:text-amber-200">Conselho Financeiro: segure parcelamentos novos por enquanto</p>
+        <p class="mt-0.5 text-amber-900/90 dark:text-amber-100/85">
           Vocês ainda têm dívidas ativas ou não alcançaram a sobra de <strong>${formatBRL(snap.goal)}/mês</strong>. Mantenha estas compras na lista de desejos e só compre à vista com o que sobrar <em>depois</em> de eliminar os juros altos e garantir o aporte da conta conjunta.
         </p>
       </div>
     `;
   } else {
-    alertBox.className = 'rounded-2xl p-4 border border-emerald-500/35 bg-emerald-950/30 flex items-start gap-3 text-xs sm:text-sm text-emerald-100';
+    alertBox.className = 'rounded-2xl p-4 border border-emerald-300 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/30 flex items-start gap-3 text-xs sm:text-sm text-emerald-950 dark:text-emerald-100';
     alertBox.innerHTML = `
-      <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+      <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
       <div>
-        <p class="font-bold text-emerald-200">Sinal Verde para planejar Compras Futuras!</p>
-        <p class="mt-0.5 text-emerald-100/85">
+        <p class="font-bold text-emerald-900 dark:text-emerald-200">Sinal Verde para planejar Compras Futuras!</p>
+        <p class="mt-0.5 text-emerald-900/90 dark:text-emerald-100/85">
           O saldo está positivo e a meta da conta conjunta (${formatBRL(snap.goal)}/mês) está garantida. Use a sobra extra de <strong>${formatBRL(Math.max(0, snap.netBalance - snap.goal))}/mês</strong> para juntar e comprar à vista com desconto.
         </p>
       </div>
@@ -635,28 +648,28 @@ function renderComprasTab(appState) {
 
   document.getElementById('comprasSummaryGrid').innerHTML = `
     <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-400">Total das Compras Planejadas</span>
-      <p class="text-xl font-extrabold text-slate-100 mt-1">${formatBRL(totalPrice)}</p>
+      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total das Compras Planejadas</span>
+      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(totalPrice)}</p>
     </div>
     <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-emerald-400">Já Guardado</span>
-      <p class="text-xl font-extrabold text-emerald-400 mt-1">${formatBRL(totalSaved)}</p>
+      <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Já Guardado</span>
+      <p class="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(totalSaved)}</p>
     </div>
     <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-400">Falta Juntar (À Vista)</span>
-      <p class="text-xl font-extrabold text-indigo-400 mt-1">${formatBRL(totalMissing)}</p>
+      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Falta Juntar (À Vista)</span>
+      <p class="text-xl font-extrabold text-indigo-700 dark:text-indigo-400 mt-1">${formatBRL(totalMissing)}</p>
     </div>
   `;
 
   const extraCapacity = Math.max(100, snap.netBalance - snap.goal);
   const grid = document.getElementById('purchasesGrid');
   if (futurePurchases.length === 0) {
-    grid.innerHTML = `<div class="card-surface p-6 text-center text-sm text-slate-400 md:col-span-2">Nenhuma compra futura cadastrada para ${escapeHtml(appState.activeProfile)}.</div>`;
+    grid.innerHTML = `<div class="card-surface p-6 text-center text-sm text-slate-500 dark:text-slate-400 md:col-span-2">Nenhuma compra futura cadastrada para ${escapeHtml(appState.activeProfile)}.</div>`;
   } else {
     const prioBadge = {
-      'Alta': 'bg-rose-500/20 text-rose-300',
-      'Média': 'bg-amber-500/20 text-amber-300',
-      'Baixa': 'bg-slate-800 text-slate-300'
+      'Alta': 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300',
+      'Média': 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300',
+      'Baixa': 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
     };
     grid.innerHTML = futurePurchases.map(p => {
       const missing = Math.max(0, p.price - p.saved);
@@ -669,19 +682,19 @@ function renderComprasTab(appState) {
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h3 class="text-sm sm:text-base font-bold text-slate-100">${escapeHtml(p.name)}</h3>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(p.owner)}</span>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(p.name)}</h3>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(p.owner)}</span>
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${prioBadge[p.priority] || prioBadge['Média']}">Prioridade ${escapeHtml(p.priority)}</span>
                 </div>
-                <p class="text-xs text-slate-400 mt-1">
-                  Meta: <strong class="text-slate-200">${formatBRL(p.price)}</strong> &bull; Guardado: <strong class="text-emerald-400">${formatBRL(p.saved)}</strong>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Meta: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(p.price)}</strong> &bull; Guardado: <strong class="text-emerald-700 dark:text-emerald-400">${formatBRL(p.saved)}</strong>
                 </p>
               </div>
               <div class="flex items-center gap-1">
-                <button type="button" data-action="edit-purchase" data-id="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800" title="Editar">
+                <button type="button" data-action="edit-purchase" data-id="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
                   <i data-lucide="pencil" class="w-4 h-4"></i>
                 </button>
-                <button type="button" data-action="delete-purchase" data-id="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800" title="Excluir">
+                <button type="button" data-action="delete-purchase" data-id="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -689,25 +702,25 @@ function renderComprasTab(appState) {
 
             <div class="mt-3">
               <div class="flex justify-between text-xs mb-1">
-                <span class="font-semibold text-slate-300">${pct.toFixed(0)}% concluído</span>
-                <span class="text-slate-400">${missing === 0 ? 'Pronto para comprar à vista!' : `Faltam ${formatBRL(missing)}`}</span>
+                <span class="font-semibold text-slate-700 dark:text-slate-300">${pct.toFixed(0)}% concluído</span>
+                <span class="text-slate-500 dark:text-slate-400">${missing === 0 ? 'Pronto para comprar à vista!' : `Faltam ${formatBRL(missing)}`}</span>
               </div>
-              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-2.5 rounded-full ${missing === 0 ? 'bg-emerald-500' : 'bg-indigo-500'}" style="width: ${pct}%"></div>
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-2.5 rounded-full ${missing === 0 ? 'bg-emerald-500' : 'bg-indigo-600 dark:bg-indigo-500'}" style="width: ${pct}%"></div>
               </div>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
-            <span class="text-xs text-slate-400">
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400">
               ${missing === 0 ? 'Meta batida!' : `Juntando ${formatBRL(extraCapacity)}/mês: ~${estMonths} ${estMonths === 1 ? 'mês' : 'meses'}`}
             </span>
             ${missing > 0 ? `
-              <button type="button" data-action="deposit-purchase" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-bold border border-indigo-500/30 transition">
+              <button type="button" data-action="deposit-purchase" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition">
                 + Guardar R$ 100
               </button>
             ` : `
-              <span class="text-xs font-bold text-emerald-300 bg-emerald-500/20 px-2.5 py-1 rounded-lg">Liberado!</span>
+              <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/20 px-2.5 py-1 rounded-lg">Liberado!</span>
             `}
           </div>
         </div>
@@ -722,8 +735,8 @@ function renderNegociacoesTab(appState) {
   document.querySelectorAll('.strategy-btn').forEach(btn => {
     const active = btn.dataset.strategy === appState.settings.strategy;
     btn.className = active
-      ? 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold bg-emerald-500 text-slate-950'
-      : 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold text-slate-300 hover:text-white';
+      ? 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950'
+      : 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
   });
 
   const enriched = negotiations.map(n => ({ neg: n, m: computeNegotiationMetrics(n) }));
@@ -743,93 +756,93 @@ function renderNegociacoesTab(appState) {
 
   document.getElementById('serasaKpiGrid').innerHTML = `
     <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-400">Dívida Original Serasa</span>
-      <p class="text-xl font-extrabold text-slate-100 mt-1">${formatBRL(totalOriginal)}</p>
-      <p class="text-xs text-emerald-400 font-medium mt-0.5">Desconto obtido: ${formatBRL(totalDiscount)}</p>
+      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Dívida Original Serasa</span>
+      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(totalOriginal)}</p>
+      <p class="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">Desconto obtido: ${formatBRL(totalDiscount)}</p>
     </div>
     <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-400">Saldo Restante a Pagar</span>
-      <p class="text-xl font-extrabold text-rose-400 mt-1">${formatBRL(totalRemaining)}</p>
-      <p class="text-xs text-slate-400 mt-0.5">Incluindo juros e IOF</p>
+      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saldo Restante a Pagar</span>
+      <p class="text-xl font-extrabold text-rose-700 dark:text-rose-400 mt-1">${formatBRL(totalRemaining)}</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Incluindo juros e IOF</p>
     </div>
     <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-400">Total de Juros + IOF</span>
-      <p class="text-xl font-extrabold text-amber-400 mt-1">${formatBRL(totalIofAndInterest)}</p>
-      <p class="text-xs text-slate-400 mt-0.5">Custo do parcelamento</p>
+      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total de Juros + IOF</span>
+      <p class="text-xl font-extrabold text-amber-700 dark:text-amber-400 mt-1">${formatBRL(totalIofAndInterest)}</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Custo do parcelamento</p>
     </div>
     <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-400">Parcela Mensal Serasa</span>
-      <p class="text-xl font-extrabold text-slate-100 mt-1">${formatBRL(enriched.filter(x => !x.m.isPaidOff).reduce((a, x) => a + x.m.installment, 0))}</p>
-      <p class="text-xs text-slate-400 mt-0.5">${enriched.filter(x => !x.m.isPaidOff).length} acordos ativos</p>
+      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Parcela Mensal Serasa</span>
+      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(enriched.filter(x => !x.m.isPaidOff).reduce((a, x) => a + x.m.installment, 0))}</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${enriched.filter(x => !x.m.isPaidOff).length} acordos ativos</p>
     </div>
   `;
 
   const list = document.getElementById('negotiationsList');
   if (enriched.length === 0) {
-    list.innerHTML = `<div class="card-surface p-6 text-center text-sm text-slate-400">Nenhuma negociação do Serasa cadastrada para ${escapeHtml(appState.activeProfile)}.</div>`;
+    list.innerHTML = `<div class="card-surface p-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma negociação do Serasa cadastrada para ${escapeHtml(appState.activeProfile)}.</div>`;
   } else {
     list.innerHTML = enriched.map(({ neg, m }, idx) => `
-      <div class="card-surface p-5 ${m.isPaidOff ? 'bg-emerald-950/25 border-emerald-500/35' : m.isNearPayoff ? 'border-amber-500/45 bg-amber-950/20' : ''}">
+      <div class="card-surface p-5 ${m.isPaidOff ? 'bg-emerald-50/40 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-500/35' : m.isNearPayoff ? 'border-amber-300 dark:border-amber-500/45 bg-amber-50/40 dark:bg-amber-950/20' : ''}">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="space-y-2 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
-              ${!m.isPaidOff ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-100">#${idx + 1} Prioridade</span>` : ''}
-              <h3 class="text-base font-bold text-slate-100">${escapeHtml(neg.creditor)}</h3>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(neg.owner)}</span>
-              ${m.isPaidOff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">QUITADA!</span>` : ''}
-              ${m.isNearPayoff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">PERTO DE QUITAR — ANTECIPE!</span>` : ''}
+              ${!m.isPaidOff ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-700 text-white">#${idx + 1} Prioridade</span>` : ''}
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(neg.creditor)}</h3>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(neg.owner)}</span>
+              ${m.isPaidOff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">QUITADA!</span>` : ''}
+              ${m.isNearPayoff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white dark:text-slate-950">PERTO DE QUITAR — ANTECIPE!</span>` : ''}
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2">
-                <span class="text-slate-400 block">Original &rarr; Acordo</span>
-                <strong class="text-slate-100">${formatBRL(neg.originalAmount)} &rarr; ${formatBRL(neg.negotiatedAmount)}</strong>
-                <span class="block text-[11px] text-emerald-400 font-semibold">-${m.discountPct.toFixed(0)}% desconto</span>
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
+                <span class="text-slate-500 dark:text-slate-400 block">Original &rarr; Acordo</span>
+                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(neg.originalAmount)} &rarr; ${formatBRL(neg.negotiatedAmount)}</strong>
+                <span class="block text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">-${m.discountPct.toFixed(0)}% desconto</span>
               </div>
-              <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2">
-                <span class="text-slate-400 block">Parcela Mensal</span>
-                <strong class="text-slate-100">${formatBRL(m.installment)}</strong>
-                <span class="block text-[11px] text-slate-400">${neg.paidInstallments}/${neg.totalInstallments} pagas</span>
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
+                <span class="text-slate-500 dark:text-slate-400 block">Parcela Mensal</span>
+                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(m.installment)}</strong>
+                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.paidInstallments}/${neg.totalInstallments} pagas</span>
               </div>
-              <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2">
-                <span class="text-slate-400 block">Juros (${neg.interestRate}% a.m.) + IOF</span>
-                <strong class="text-rose-400">${formatBRL(m.totalInterest)} + ${formatBRL(m.iof)}</strong>
-                <span class="block text-[11px] text-slate-400">${neg.hasIof ? 'Com IOF 0,38%+diário' : 'Sem IOF'}</span>
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
+                <span class="text-slate-500 dark:text-slate-400 block">Juros (${neg.interestRate}% a.m.) + IOF</span>
+                <strong class="text-rose-700 dark:text-rose-400">${formatBRL(m.totalInterest)} + ${formatBRL(m.iof)}</strong>
+                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.hasIof ? 'Com IOF 0,38%+diário' : 'Sem IOF'}</span>
               </div>
-              <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2">
-                <span class="text-slate-400 block">Saldo Restante</span>
-                <strong class="${m.isPaidOff ? 'text-emerald-400' : 'text-rose-400'}">${formatBRL(m.remainingBalance)}</strong>
-                <span class="block text-[11px] text-slate-400">${m.remainingInstallments}x restantes</span>
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
+                <span class="text-slate-500 dark:text-slate-400 block">Saldo Restante</span>
+                <strong class="${m.isPaidOff ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(m.remainingBalance)}</strong>
+                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${m.remainingInstallments}x restantes</span>
               </div>
             </div>
 
             <div>
-              <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-2 rounded-full transition-all duration-300 ${m.isPaidOff ? 'bg-emerald-500' : m.isNearPayoff ? 'bg-amber-400' : 'bg-rose-500'}" style="width: ${m.progressPct.toFixed(0)}%"></div>
+              <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-2 rounded-full transition-all duration-300 ${m.isPaidOff ? 'bg-emerald-500' : m.isNearPayoff ? 'bg-amber-500' : 'bg-rose-500'}" style="width: ${m.progressPct.toFixed(0)}%"></div>
               </div>
             </div>
 
             ${m.isNearPayoff ? `
-              <p class="text-xs text-amber-200 bg-amber-950/50 border border-amber-500/30 rounded-lg px-3 py-2">
-                <strong>Dica do Conselheiro:</strong> Falta muito pouco (${m.remainingInstallments}x de ${formatBRL(m.installment)}). Tente quitar à vista no portal do Serasa para pedir abatimento dos juros proporcionais e liberar <strong class="text-emerald-300">${formatBRL(m.installment)}/mês</strong> imediatamente para a próxima dívida ou para os R$ 250 da conta conjunta!
+              <p class="text-xs text-amber-900 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2">
+                <strong>Dica do Conselheiro:</strong> Falta muito pouco (${m.remainingInstallments}x de ${formatBRL(m.installment)}). Tente quitar à vista no portal do Serasa para pedir abatimento dos juros proporcionais e liberar <strong class="text-emerald-800 dark:text-emerald-300">${formatBRL(m.installment)}/mês</strong> imediatamente para a próxima dívida ou para os R$ 250 da conta conjunta!
               </p>
             ` : ''}
           </div>
 
           <div class="flex flex-row lg:flex-col items-center lg:items-end justify-end gap-2 shrink-0">
             ${!m.isPaidOff ? `
-              <button type="button" data-action="pay-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-xs transition">
+              <button type="button" data-action="pay-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition">
                 Pagar 1 Parcela
               </button>
-              <button type="button" data-action="settle-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-xs transition">
+              <button type="button" data-action="settle-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-amber-500 dark:bg-amber-400 hover:bg-amber-600 dark:hover:bg-amber-300 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition">
                 Quitar Tudo
               </button>
             ` : ''}
             <div class="flex items-center gap-1">
-              <button type="button" data-action="edit-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800" title="Editar">
+              <button type="button" data-action="edit-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
                 <i data-lucide="pencil" class="w-4 h-4"></i>
               </button>
-              <button type="button" data-action="delete-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800" title="Excluir">
+              <button type="button" data-action="delete-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
@@ -861,7 +874,7 @@ function renderSimulator() {
   const box = document.getElementById('simResultBox');
   if (!box) return;
   box.innerHTML = `
-    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+    <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
       <span class="text-xs text-slate-400">Parcela Mensal (${months}x)</span>
       <strong class="text-xl font-extrabold text-emerald-400">${formatBRL(res.installment)}</strong>
     </div>
@@ -878,7 +891,7 @@ function renderSimulator() {
         <span class="text-slate-400">Total de Juros Compostos:</span>
         <span class="font-semibold text-rose-300">${formatBRL(res.totalInterest)}</span>
       </div>
-      <div class="flex justify-between pt-1.5 border-t border-slate-800 text-sm">
+      <div class="flex justify-between pt-1.5 border-t border-slate-700 text-sm">
         <span class="text-slate-200 font-semibold">Total Final Pago (c/ entrada):</span>
         <strong class="text-white">${formatBRL(grandTotal)}</strong>
       </div>
