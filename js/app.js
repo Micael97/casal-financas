@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/app.js — Inicialização, eventos, formulários CRUD (incl. Cartões e Pagamento)
+   js/app.js — Inicialização, eventos, tema claro/escuro e formulários CRUD
    ========================================================================== */
 
 let state = loadState();
@@ -15,19 +15,22 @@ function renderAll() {
   saveState(state);
 }
 
+const INPUT_CLS = 'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm';
+const LABEL_CLS = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
+
 function openIncomeModal(existing = null) {
   openModal(
     existing ? 'Editar Receita' : 'Nova Receita',
     `
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">Descrição</label>
-        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Salário, Freelance..." class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+        <label class="${LABEL_CLS}">Descrição</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Salário, Freelance..." class="${INPUT_CLS}" />
       </div>
       <div class="grid grid-cols-2 gap-3">
         ${ownerSelectHtml(existing?.owner, state.activeProfile)}
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Valor Mensal (R$)</label>
-          <input name="amount" type="number" min="0" step="0.01" required value="${existing?.amount ?? ''}" placeholder="0,00" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Valor Mensal (R$)</label>
+          <input name="amount" type="number" min="0" step="0.01" required value="${existing?.amount ?? ''}" placeholder="0,00" class="${INPUT_CLS}" />
         </div>
       </div>
     `,
@@ -54,24 +57,24 @@ function openCardModal(existing = null) {
     existing ? 'Editar Cartão' : 'Novo Cartão',
     `
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">Nome do Cartão / Banco</label>
-        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Sicredi, Neon, Mercado Pago..." class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+        <label class="${LABEL_CLS}">Nome do Cartão / Banco</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Sicredi, Neon, Mercado Pago..." class="${INPUT_CLS}" />
       </div>
       <div class="grid grid-cols-2 gap-3">
         ${ownerSelectHtml(existing?.owner, state.activeProfile)}
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Dia de Fechamento</label>
-          <input name="closingDay" type="number" min="1" max="31" value="${existing?.closingDay ?? 10}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Dia de Fechamento</label>
+          <input name="closingDay" type="number" min="1" max="31" value="${existing?.closingDay ?? 10}" class="${INPUT_CLS}" />
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Limite do Banco (R$)</label>
-          <input name="bankLimit" type="number" min="0" step="50" required value="${existing?.bankLimit ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Limite do Banco (R$)</label>
+          <input name="bankLimit" type="number" min="0" step="50" required value="${existing?.bankLimit ?? ''}" class="${INPUT_CLS}" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Teto Seguro Casal (R$/mês)</label>
-          <input name="safeLimit" type="number" min="0" step="50" value="${existing?.safeLimit ?? 0}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Teto Seguro Casal (R$/mês)</label>
+          <input name="safeLimit" type="number" min="0" step="50" value="${existing?.safeLimit ?? 0}" class="${INPUT_CLS}" />
         </div>
       </div>
     `,
@@ -108,14 +111,14 @@ function openExpenseModal(existing = null) {
     existing ? 'Editar Despesa / Dívida' : 'Nova Despesa ou Dívida',
     `
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">Descrição</label>
-        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Academia, Mercado, Empréstimo..." class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+        <label class="${LABEL_CLS}">Descrição</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Academia, Mercado, Empréstimo..." class="${INPUT_CLS}" />
       </div>
       <div class="grid grid-cols-2 gap-3">
         ${ownerSelectHtml(existing?.owner, state.activeProfile)}
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Categoria</label>
-          <select name="category" id="modalExpCategory" class="w-full px-3 py-2 rounded-xl border border-slate-700 text-sm bg-slate-800 text-slate-100">
+          <label class="${LABEL_CLS}">Categoria</label>
+          <select name="category" id="modalExpCategory" class="${INPUT_CLS}">
             <option value="Fixa" ${cat === 'Fixa' ? 'selected' : ''}>Fixa</option>
             <option value="Variável" ${cat === 'Variável' ? 'selected' : ''}>Variável</option>
             <option value="Dívida" ${cat === 'Dívida' ? 'selected' : ''}>Dívida Parcelada</option>
@@ -124,16 +127,16 @@ function openExpenseModal(existing = null) {
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Forma de Pagamento</label>
-          <select name="paymentMethod" id="modalPaymentMethod" class="w-full px-3 py-2 rounded-xl border border-slate-700 text-sm bg-slate-800 text-slate-100">
+          <label class="${LABEL_CLS}">Forma de Pagamento</label>
+          <select name="paymentMethod" id="modalPaymentMethod" class="${INPUT_CLS}">
             <option value="Pix" ${method === 'Pix' ? 'selected' : ''}>Pix</option>
             <option value="Cartão" ${method === 'Cartão' ? 'selected' : ''}>Cartão</option>
             <option value="Boleto" ${method === 'Boleto' ? 'selected' : ''}>Boleto</option>
           </select>
         </div>
         <div id="modalCardWrapper" class="${method === 'Cartão' ? '' : 'hidden'}">
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Qual Cartão?</label>
-          <select name="cardId" class="w-full px-3 py-2 rounded-xl border border-slate-700 text-sm bg-slate-800 text-slate-100">
+          <label class="${LABEL_CLS}">Qual Cartão?</label>
+          <select name="cardId" class="${INPUT_CLS}">
             <option value="">Outro / Não vinculado</option>
             ${cardOptions}
           </select>
@@ -141,27 +144,27 @@ function openExpenseModal(existing = null) {
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Valor Mensal / Parcela (R$)</label>
-          <input name="amount" type="number" min="0" step="0.01" required value="${existing?.amount ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Valor Mensal / Parcela (R$)</label>
+          <input name="amount" type="number" min="0" step="0.01" required value="${existing?.amount ?? ''}" class="${INPUT_CLS}" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Limite Ideal (R$, 0 = sem teto)</label>
-          <input name="limit" type="number" min="0" step="10" value="${existing?.limit ?? 0}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Limite Ideal (R$, 0 = sem teto)</label>
+          <input name="limit" type="number" min="0" step="10" value="${existing?.limit ?? 0}" class="${INPUT_CLS}" />
         </div>
       </div>
-      <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
-        <p class="text-xs font-bold text-slate-300">Se for Dívida / Compra Parcelada (Juros + IOF):</p>
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Se for Dívida / Compra Parcelada (Juros + IOF):</p>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Parcelas Restantes</label>
-            <input name="remainingMonths" type="number" min="0" max="120" value="${existing?.remainingMonths ?? 0}" class="w-full px-3 py-1.5 rounded-lg border border-slate-700 text-sm bg-slate-800 text-slate-100" />
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Parcelas Restantes</label>
+            <input name="remainingMonths" type="number" min="0" max="120" value="${existing?.remainingMonths ?? 0}" class="${INPUT_CLS}" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Juros (% a.m.)</label>
-            <input name="interestRate" type="number" min="0" max="30" step="0.1" value="${existing?.interestRate ?? 0}" class="w-full px-3 py-1.5 rounded-lg border border-slate-700 text-sm bg-slate-800 text-slate-100" />
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Juros (% a.m.)</label>
+            <input name="interestRate" type="number" min="0" max="30" step="0.1" value="${existing?.interestRate ?? 0}" class="${INPUT_CLS}" />
           </div>
         </div>
-        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
           <input name="hasIof" type="checkbox" ${existing?.hasIof ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 rounded" />
           <span>Incide IOF (0,38% + 0,0082% ao dia)</span>
         </label>
@@ -212,14 +215,14 @@ function openPurchaseModal(existing = null) {
     existing ? 'Editar Compra Futura' : 'Nova Compra Futura',
     `
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">O que desejam comprar?</label>
-        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Geladeira, Viagem, Notebook..." class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+        <label class="${LABEL_CLS}">O que desejam comprar?</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Geladeira, Viagem, Notebook..." class="${INPUT_CLS}" />
       </div>
       <div class="grid grid-cols-2 gap-3">
         ${ownerSelectHtml(existing?.owner, state.activeProfile)}
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Prioridade</label>
-          <select name="priority" class="w-full px-3 py-2 rounded-xl border border-slate-700 text-sm bg-slate-800 text-slate-100">
+          <label class="${LABEL_CLS}">Prioridade</label>
+          <select name="priority" class="${INPUT_CLS}">
             <option value="Alta" ${prio === 'Alta' ? 'selected' : ''}>Alta</option>
             <option value="Média" ${prio === 'Média' ? 'selected' : ''}>Média</option>
             <option value="Baixa" ${prio === 'Baixa' ? 'selected' : ''}>Baixa</option>
@@ -228,12 +231,12 @@ function openPurchaseModal(existing = null) {
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Valor Estimado (R$)</label>
-          <input name="price" type="number" min="1" step="10" required value="${existing?.price ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Valor Estimado (R$)</label>
+          <input name="price" type="number" min="1" step="10" required value="${existing?.price ?? ''}" class="${INPUT_CLS}" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Valor Já Guardado (R$)</label>
-          <input name="saved" type="number" min="0" step="10" value="${existing?.saved ?? 0}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Valor Já Guardado (R$)</label>
+          <input name="saved" type="number" min="0" step="10" value="${existing?.saved ?? 0}" class="${INPUT_CLS}" />
         </div>
       </div>
     `,
@@ -262,37 +265,37 @@ function openNegotiationModal(existing = null) {
     existing ? 'Editar Negociação Serasa' : 'Nova Negociação no Serasa',
     `
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">Credor / Instituição (Serasa)</label>
-        <input name="creditor" required value="${escapeHtml(existing?.creditor || '')}" placeholder="Ex: Banco X, Loja Y..." class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+        <label class="${LABEL_CLS}">Credor / Instituição (Serasa)</label>
+        <input name="creditor" required value="${escapeHtml(existing?.creditor || '')}" placeholder="Ex: Banco X, Loja Y..." class="${INPUT_CLS}" />
       </div>
       <div class="grid grid-cols-2 gap-3">
         ${ownerSelectHtml(existing?.owner, state.activeProfile)}
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Valor Original (R$)</label>
-          <input name="originalAmount" type="number" min="0" step="10" required value="${existing?.originalAmount ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Valor Original (R$)</label>
+          <input name="originalAmount" type="number" min="0" step="10" required value="${existing?.originalAmount ?? ''}" class="${INPUT_CLS}" />
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Valor Negociado (R$)</label>
-          <input name="negotiatedAmount" type="number" min="1" step="10" required value="${existing?.negotiatedAmount ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Valor Negociado (R$)</label>
+          <input name="negotiatedAmount" type="number" min="1" step="10" required value="${existing?.negotiatedAmount ?? ''}" class="${INPUT_CLS}" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Juros do Acordo (% a.m.)</label>
-          <input name="interestRate" type="number" min="0" max="30" step="0.1" value="${existing?.interestRate ?? 2.5}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Juros do Acordo (% a.m.)</label>
+          <input name="interestRate" type="number" min="0" max="30" step="0.1" value="${existing?.interestRate ?? 2.5}" class="${INPUT_CLS}" />
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Total de Parcelas</label>
-          <input name="totalInstallments" type="number" min="1" max="60" required value="${existing?.totalInstallments ?? 6}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Total de Parcelas</label>
+          <input name="totalInstallments" type="number" min="1" max="60" required value="${existing?.totalInstallments ?? 6}" class="${INPUT_CLS}" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Parcelas Já Pagas</label>
-          <input name="paidInstallments" type="number" min="0" max="60" value="${existing?.paidInstallments ?? 0}" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-100 text-sm" />
+          <label class="${LABEL_CLS}">Parcelas Já Pagas</label>
+          <input name="paidInstallments" type="number" min="0" max="60" value="${existing?.paidInstallments ?? 0}" class="${INPUT_CLS}" />
         </div>
       </div>
-      <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
+      <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
         <input name="hasIof" type="checkbox" ${existing ? (existing.hasIof ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-emerald-500 rounded" />
         <span>Incide IOF (0,38% fixo + 0,0082% ao dia até 365 dias)</span>
       </label>
@@ -324,6 +327,13 @@ function openNegotiationModal(existing = null) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Alternar Modo Claro / Modo Escuro
+  document.getElementById('btnToggleTheme')?.addEventListener('click', () => {
+    state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+    renderAll();
+    showToast(state.settings.theme === 'dark' ? 'Modo escuro ativado.' : 'Modo claro ativado.');
+  });
+
   document.querySelectorAll('.profile-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       state.activeProfile = btn.dataset.profile;
@@ -376,9 +386,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const handleReset = () => {
     openModal(
       'Restaurar Dados de Exemplo?',
-      `<p class="text-sm text-slate-300">Isso vai substituir os dados atuais pelos valores iniciais (mantendo Sicredi R$ 1.500, Neon R$ 3.000 e Mercado Pago R$ 700). Deseja continuar?</p>`,
+      `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai substituir os dados atuais pelos valores iniciais (mantendo Sicredi R$ 1.500, Neon R$ 3.000 e Mercado Pago R$ 700). Deseja continuar?</p>`,
       () => {
+        const currentTheme = state.settings.theme || 'light';
         state = getDefaultState();
+        state.settings.theme = currentTheme;
         renderAll();
         showToast('Dados de exemplo restaurados!');
       }
