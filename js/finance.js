@@ -1,11 +1,14 @@
 /* ==========================================================================
-   js/finance.js — Fórmulas financeiras (IOF Brasil 2026, Juros Price, Meses e Projeção)
+   js/finance.js — Fórmulas financeiras (IOF Brasil 2026, Juros Price, Meses 2027 e Projeção)
    ========================================================================== */
 
 const IOF_FIXED_RATE = 0.0038;          // 0,38% adicional fixo (PF crédito)
 const IOF_DAILY_RATE = 0.000082;        // 0,0082% ao dia
 const IOF_MAX_DAYS = 365;               // Limite legal de 365 dias
 const ESTIMATED_MONTHLY_YIELD = 0.0085; // ~0,85% a.m. líquido estimado (CDI/Selic)
+
+const MIN_MONTH_KEY = '2027-01';        // Início oficial do planejamento: Janeiro/2027
+const MAX_MONTH_KEY = '2027-12';        // Fim do ano do planejamento: Dezembro/2027
 
 const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const MONTH_FULL_NAMES = [
@@ -40,46 +43,54 @@ function escapeHtml(str) {
 }
 
 function getDefaultMonthKey() {
-  const now = new Date();
-  // Se estamos em dezembro, sugere janeiro do próximo ano como padrão; senão mês atual
-  let year = now.getFullYear();
-  let month = now.getMonth() + 1; // 1..12
-  if (month === 12) {
-    year += 1;
-    month = 1;
-  }
-  return `${year}-${String(month).padStart(2, '0')}`;
+  // Sempre inicia em Janeiro/2027 (ignora relógio antigo ou meses de 2026 para trás)
+  return MIN_MONTH_KEY;
 }
 
-function shiftMonthKey(monthKey, offset) {
-  const [yStr, mStr] = String(monthKey || getDefaultMonthKey()).split('-');
-  const y = parseInt(yStr, 10) || new Date().getFullYear();
+function clampMonthKey(monthKey) {
+  const str = String(monthKey || MIN_MONTH_KEY).trim();
+  if (!/^\d{4}-\d{2}$/.test(str)) return MIN_MONTH_KEY;
+  if (str < MIN_MONTH_KEY) return MIN_MONTH_KEY;
+  if (str > MAX_MONTH_KEY) return MAX_MONTH_KEY;
+  return str;
+}
+
+function shiftMonthKeyRaw(monthKey, offset) {
+  const safe = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
+  const [yStr, mStr] = safe.split('-');
+  const y = parseInt(yStr, 10) || 2027;
   const m = (parseInt(mStr, 10) || 1) - 1;
   const d = new Date(y, m + offset, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function shiftMonthKey(monthKey, offset) {
+  // Navegação travada estritamente entre Jan/2027 e Dez/2027
+  return clampMonthKey(shiftMonthKeyRaw(clampMonthKey(monthKey), offset));
+}
+
 function formatMonthLabel(monthKey, full = false) {
-  const [yStr, mStr] = String(monthKey || getDefaultMonthKey()).split('-');
+  const safe = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
+  const [yStr, mStr] = safe.split('-');
   const mIdx = Math.max(0, Math.min(11, (parseInt(mStr, 10) || 1) - 1));
   if (full) return `${MONTH_FULL_NAMES[mIdx]}/${yStr}`;
   return `${MONTH_NAMES[mIdx]}/${String(yStr).slice(-2)}`;
 }
 
-function getAvailableMonthKeys(baseMonthKey) {
-  // Gera lista de 15 meses: 2 meses antes até 12 meses depois (ex: Nov/26 .. Jan/28)
+function getAvailableMonthKeys() {
+  // Lista fixa e exclusiva de Janeiro/2027 a Dezembro/2027 (nunca mostra 2026 para trás)
   const keys = [];
-  const anchor = baseMonthKey || getDefaultMonthKey();
-  for (let i = -2; i <= 12; i++) {
-    keys.push(shiftMonthKey(anchor, i));
+  for (let m = 1; m <= 12; m++) {
+    keys.push(`2027-${String(m).padStart(2, '0')}`);
   }
   return keys;
 }
 
 function getExpenseAmountForMonth(exp, monthKey) {
   if (!exp) return 0;
-  if (monthKey && exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, monthKey)) {
-    const v = Number(exp.monthlyAmounts[monthKey]);
+  const safeKey = monthKey ? clampMonthKey(monthKey) : MIN_MONTH_KEY;
+  if (exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, safeKey)) {
+    const v = Number(exp.monthlyAmounts[safeKey]);
     if (Number.isFinite(v) && v >= 0) return v;
   }
   return Number(exp.amount) || 0;
@@ -159,7 +170,7 @@ function computeExpenseInterestIof(exp, monthKey) {
 }
 
 function computeSnapshot(appState, overrideMonthKey) {
-  const monthKey = overrideMonthKey || appState.activeMonth || getDefaultMonthKey();
+  const monthKey = clampMonthKey(overrideMonthKey || appState.activeMonth || getDefaultMonthKey());
   const { incomes, expenses, negotiations } = getFilteredData(appState);
   const totalIncome = incomes.reduce((acc, i) => acc + i.amount, 0);
 
@@ -233,18 +244,19 @@ function compute12MonthProjection(appState) {
     ? appState.settings.investmentGoal
     : Math.round(appState.settings.investmentGoal / 2);
 
-  const startKey = appState.activeMonth || getDefaultMonthKey();
+  const startKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
   const rows = [];
   let accumulatedInvestment = 0;
   let firstGreenMonth = null;
 
   for (let m = 0; m < 12; m++) {
-    const monthKey = shiftMonthKey(startKey, m);
+    const monthKey = shiftMonthKeyRaw(startKey, m);
     const label = formatMonthLabel(monthKey, false);
 
     let outflow = 0;
     expenses.forEach(exp => {
-      const monthVal = getExpenseAmountForMonth(exp, monthKey);
+      const hasOverride = exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, monthKey);
+      const monthVal = hasOverride ? (Number(exp.monthlyAmounts[monthKey]) || 0) : (Number(exp.amount) || 0);
       if (exp.isDebt) {
         if (m < exp.remainingMonths) outflow += monthVal;
       } else {
