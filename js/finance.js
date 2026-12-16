@@ -69,6 +69,14 @@ function shiftMonthKey(monthKey, offset) {
   return clampMonthKey(shiftMonthKeyRaw(clampMonthKey(monthKey), offset));
 }
 
+function diffMonths(fromMonthKey, toMonthKey) {
+  const f = /^\d{4}-\d{2}$/.test(String(fromMonthKey || '')) ? String(fromMonthKey) : MIN_MONTH_KEY;
+  const t = /^\d{4}-\d{2}$/.test(String(toMonthKey || '')) ? String(toMonthKey) : MIN_MONTH_KEY;
+  const [fy, fm] = f.split('-').map(n => parseInt(n, 10));
+  const [ty, tm] = t.split('-').map(n => parseInt(n, 10));
+  return (ty - fy) * 12 + (tm - fm);
+}
+
 function formatMonthLabel(monthKey, full = false) {
   const safe = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
   const [yStr, mStr] = safe.split('-');
@@ -86,11 +94,54 @@ function getAvailableMonthKeys() {
   return keys;
 }
 
+function getDebtStatusForMonth(exp, monthKey) {
+  const startMonth = (exp && /^\d{4}-\d{2}$/.test(String(exp.startMonth || '')))
+    ? String(exp.startMonth)
+    : MIN_MONTH_KEY;
+  const targetMonth = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
+  const totalRem = Math.max(0, parseInt(exp?.remainingMonths, 10) || 0);
+
+  if (!exp || !exp.isDebt) {
+    return { isActive: true, isPaidOff: false, isBeforeStart: false, remainingAtMonth: 0, startMonth, endMonth: startMonth };
+  }
+
+  if (totalRem <= 0) {
+    return { isActive: false, isPaidOff: true, isBeforeStart: false, remainingAtMonth: 0, startMonth, endMonth: startMonth };
+  }
+
+  const endMonth = shiftMonthKeyRaw(startMonth, totalRem - 1);
+  const elapsed = diffMonths(startMonth, targetMonth);
+
+  if (elapsed < 0) {
+    return { isActive: false, isPaidOff: false, isBeforeStart: true, remainingAtMonth: totalRem, startMonth, endMonth };
+  }
+  if (elapsed >= totalRem) {
+    return { isActive: false, isPaidOff: true, isBeforeStart: false, remainingAtMonth: 0, startMonth, endMonth };
+  }
+
+  return {
+    isActive: true,
+    isPaidOff: false,
+    isBeforeStart: false,
+    remainingAtMonth: totalRem - elapsed,
+    installmentIndex: elapsed + 1,
+    startMonth,
+    endMonth
+  };
+}
+
 function getExpenseAmountForMonth(exp, monthKey) {
   if (!exp) return 0;
-  const safeKey = monthKey ? clampMonthKey(monthKey) : MIN_MONTH_KEY;
-  if (exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, safeKey)) {
-    const v = Number(exp.monthlyAmounts[safeKey]);
+  const targetKey = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
+
+  // Se for dívida parcelada, encerra automaticamente após o número de parcelas restantes
+  if (exp.isDebt) {
+    const status = getDebtStatusForMonth(exp, targetKey);
+    if (!status.isActive) return 0;
+  }
+
+  if (exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, targetKey)) {
+    const v = Number(exp.monthlyAmounts[targetKey]);
     if (Number.isFinite(v) && v >= 0) return v;
   }
   return Number(exp.amount) || 0;
@@ -151,10 +202,14 @@ function computeNegotiationMetrics(neg) {
 }
 
 function computeExpenseInterestIof(exp, monthKey) {
-  if (!exp.isDebt || exp.remainingMonths <= 0) {
+  if (!exp || !exp.isDebt) {
     return { monthlyInterestIof: 0, totalRemaining: 0, totalIof: 0, totalInterest: 0 };
   }
-  const n = exp.remainingMonths;
+  const status = getDebtStatusForMonth(exp, monthKey || MIN_MONTH_KEY);
+  if (!status.isActive || status.remainingAtMonth <= 0) {
+    return { monthlyInterestIof: 0, totalRemaining: 0, totalIof: 0, totalInterest: 0 };
+  }
+  const n = status.remainingAtMonth;
   const rate = Math.max(0, exp.interestRate) / 100;
   const monthlyVal = getExpenseAmountForMonth(exp, monthKey);
   const totalRemaining = monthlyVal * n;
@@ -183,21 +238,28 @@ function computeSnapshot(appState, overrideMonthKey) {
   const overLimitItems = [];
 
   expenses.forEach(exp => {
+    if (exp.isDebt) {
+      const debtStatus = getDebtStatusForMonth(exp, monthKey);
+      if (debtStatus.isActive) {
+        const monthVal = getExpenseAmountForMonth(exp, monthKey);
+        debtMonthlyTotal += monthVal;
+        monthlyInterestIof += computeExpenseInterestIof(exp, monthKey).monthlyInterestIof;
+      }
+      return;
+    }
+
     const monthVal = getExpenseAmountForMonth(exp, monthKey);
-    const effectiveAmount = (appState.simulateCuts && !exp.isDebt && exp.limit > 0 && monthVal > exp.limit)
+    const effectiveAmount = (appState.simulateCuts && exp.limit > 0 && monthVal > exp.limit)
       ? exp.limit
       : monthVal;
 
-    if (!exp.isDebt && exp.limit > 0 && monthVal > exp.limit) {
+    if (exp.limit > 0 && monthVal > exp.limit) {
       const excess = monthVal - exp.limit;
       potentialCutsTotal += excess;
       overLimitItems.push({ ...exp, amount: monthVal, excess });
     }
 
-    if (exp.isDebt && exp.remainingMonths > 0) {
-      debtMonthlyTotal += monthVal;
-      monthlyInterestIof += computeExpenseInterestIof(exp, monthKey).monthlyInterestIof;
-    } else if (exp.category === 'Fixa') {
+    if (exp.category === 'Fixa') {
       fixedTotal += effectiveAmount;
     } else {
       variableTotal += effectiveAmount;
@@ -255,10 +317,9 @@ function compute12MonthProjection(appState) {
 
     let outflow = 0;
     expenses.forEach(exp => {
-      const hasOverride = exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, monthKey);
-      const monthVal = hasOverride ? (Number(exp.monthlyAmounts[monthKey]) || 0) : (Number(exp.amount) || 0);
+      const monthVal = getExpenseAmountForMonth(exp, monthKey);
       if (exp.isDebt) {
-        if (m < exp.remainingMonths) outflow += monthVal;
+        outflow += monthVal;
       } else {
         const val = (appState.simulateCuts && exp.limit > 0 && monthVal > exp.limit) ? exp.limit : monthVal;
         outflow += val;
