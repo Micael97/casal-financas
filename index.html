@@ -20,7 +20,7 @@
   <!-- Cabeçalho -->
   <header class="bg-white/95 dark:bg-[#0d1321]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <!-- Marca -->
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
@@ -37,13 +37,14 @@
             </div>
           </div>
 
-          <button id="btnResetDemoMobile" type="button" title="Restaurar dados de exemplo" class="md:hidden p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <button id="btnResetDemoMobile" type="button" title="Restaurar dados de exemplo" class="lg:hidden p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800">
             <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
           </button>
         </div>
 
-        <!-- Filtro de Perfil + Tema Claro/Escuro + Backup JSON + Restaurar -->
+        <!-- Filtro de Perfil + Filtro de Mês + Tema + Backup -->
         <div class="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+          <!-- Filtro de Perfil -->
           <div class="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800" role="group" aria-label="Filtro de perfil">
             <button type="button" data-profile="Casal" class="profile-pill active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5">
               <i data-lucide="users" class="w-3.5 h-3.5"></i>
@@ -56,6 +57,17 @@
             <button type="button" data-profile="Adria" class="profile-pill px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
               <i data-lucide="user" class="w-3.5 h-3.5"></i>
               <span>Adria</span>
+            </button>
+          </div>
+
+          <!-- Filtro de Mês -->
+          <div class="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800" role="group" aria-label="Filtro de mês">
+            <button id="btnPrevMonth" type="button" title="Mês anterior" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+            </button>
+            <select id="monthFilter" aria-label="Selecionar mês" class="bg-transparent px-1.5 py-1 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer"></select>
+            <button id="btnNextMonth" type="button" title="Próximo mês" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition">
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
             </button>
           </div>
 
@@ -74,7 +86,7 @@
             </button>
             <input id="inputImportBackup" type="file" accept=".json,application/json" class="hidden" />
 
-            <button id="btnResetDemo" type="button" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition">
+            <button id="btnResetDemo" type="button" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition">
               <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
               <span>Exemplo</span>
             </button>
@@ -82,7 +94,7 @@
         </div>
       </div>
 
-      <!-- 4 Abas Principais -->
+      <!-- Abas Principais -->
       <nav class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="Abas principais">
         <button type="button" data-tab="saldo" class="tab-btn active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
@@ -91,6 +103,10 @@
         <button type="button" data-tab="despesas" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
           <i data-lucide="receipt" class="w-4 h-4"></i>
           <span>Despesas Casal</span>
+        </button>
+        <button type="button" data-tab="mes" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span>Mês</span>
         </button>
         <button type="button" data-tab="compras" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
           <i data-lucide="shopping-bag" class="w-4 h-4"></i>
@@ -108,12 +124,12 @@
   <!-- Conteúdo Principal -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-6">
 
-    <!-- Aviso de Dados Editáveis -->
+    <!-- Aviso de Salvamento Automático -->
     <div id="demoBanner" class="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-500/30 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-sky-900 dark:text-sky-200">
       <div class="flex items-center gap-2.5">
         <i data-lucide="info" class="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0"></i>
         <span>
-          <strong>Painel pronto para personalizar:</strong> cartões <strong>Sicredi (R$ 1.500)</strong>, <strong>Neon (R$ 3.000)</strong> e <strong>Mercado Pago (R$ 700)</strong> já cadastrados na aba <em>Despesas Casal</em>. Use o botão <strong>Escuro / Claro</strong> no topo para trocar o tema.
+          <strong>Dados salvos automaticamente neste aparelho:</strong> use o filtro de <strong>Mês</strong> no topo ou a aba <strong>Mês</strong> para definir valores diferentes na <strong>próxima fatura</strong> (ex.: Janeiro R$ 100 e Fevereiro R$ 300).
         </span>
       </div>
       <button id="btnCloseBanner" type="button" class="text-sky-600 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-200 p-1 rounded-lg shrink-0" aria-label="Fechar aviso">
@@ -125,9 +141,10 @@
     <section id="tab-saldo" class="tab-panel space-y-6 fade-in">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
             <span>Painel Financeiro:</span>
             <span id="saldoProfileLabel" class="text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded-lg text-base">Casal</span>
+            <span class="active-month-text text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-0.5 rounded-lg text-sm font-bold">Jan/27</span>
           </h2>
           <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Diagnóstico automático do vermelho para o verde e projeção dos próximos 12 meses.
@@ -181,7 +198,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
             <div>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Projeção de Saldo e Despesas (Próximos 12 Meses)</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Evolução das despesas, sobra mensal e acumulado na Conta Conjunta (R$ 250/mês)</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Considera os valores variáveis de cada fatura cadastrada e o acumulado na Conta Conjunta</p>
             </div>
             <div id="greenMonthPill" class="text-xs font-semibold px-3 py-1 rounded-full self-start sm:self-auto"></div>
           </div>
@@ -193,7 +210,7 @@
         <div class="lg:col-span-4 card-surface p-5 flex flex-col">
           <div class="mb-4">
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Para Onde Vai o Dinheiro</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Peso de cada bloco nas saídas do mês</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Peso de cada bloco nas saídas de <span class="active-month-text font-semibold">Jan/27</span></p>
           </div>
           <div class="relative h-60 flex-1">
             <canvas id="breakdownChart"></canvas>
@@ -274,7 +291,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Tabela de Projeção Mês a Mês (Próximos 12 Meses)</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Mostra quando as parcelas acabam, quando o saldo fica verde e quanto acumula na conta conjunta (estimativa CDI líq. 0,85% a.m.)</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Mostra quando as parcelas acabam, faturas variáveis de cada mês e quanto acumula na conta conjunta</p>
           </div>
         </div>
         <div class="overflow-x-auto">
@@ -326,11 +343,12 @@
       <div class="card-surface p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
               <i data-lucide="credit-card" class="w-5 h-5 text-purple-600 dark:text-purple-400"></i>
-              Cartões do Casal (<span class="active-profile-text">Casal</span>)
+              <span>Cartões do Casal (<span class="active-profile-text">Casal</span>)</span>
+              <span class="active-month-text text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">Jan/27</span>
             </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Limite do banco vs. teto seguro mensal — atualizado conforme você lança gastos no cartão</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Mostra a fatura do mês selecionado, a próxima fatura e quanto sobra de limite</p>
           </div>
           <div class="flex items-center gap-2.5 flex-wrap">
             <span id="cardsTotalLimitBadge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30">Limite total: R$ 5.200,00</span>
@@ -347,11 +365,12 @@
       <div class="card-surface p-5">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
               <i data-lucide="receipt" class="w-5 h-5 text-rose-600 dark:text-rose-400"></i>
-              Despesas, Limites &amp; Dívidas Mensais (<span class="active-profile-text">Casal</span>)
+              <span>Despesas, Limites &amp; Dívidas (<span class="active-profile-text">Casal</span>)</span>
+              <span class="active-month-text text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">Jan/27</span>
             </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Filtre por categoria ou forma de pagamento (Cartão, Pix, Boleto)</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Edite qualquer despesa para ajustar o mês atual ou informar um valor diferente para a próxima fatura</p>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <select id="expenseCategoryFilter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
@@ -376,7 +395,71 @@
       </div>
     </section>
 
-    <!-- ABA 3: COMPRAS FUTURAS -->
+    <!-- ABA 3: MÊS (FATURAS VARIÁVEIS & PRÓXIMA FATURA) -->
+    <section id="tab-mes" class="tab-panel hidden space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+            <span>Controle por Mês &amp; Próxima Fatura:</span>
+            <span id="mesFullTitle" class="text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-0.5 rounded-lg text-base">Janeiro/2027</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Compare o mês atual com a próxima fatura e ajuste valores variáveis (ex.: janeiro R$ 100 e fevereiro R$ 300).
+          </p>
+        </div>
+        <button id="btnAddExpenseFromMes" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition self-start sm:self-auto">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nova Despesa / Fatura</span>
+        </button>
+      </div>
+
+      <!-- Seletor rápido de meses -->
+      <div id="mesQuickPills" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+
+      <!-- KPIs do Mês -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="mesKpiGrid"></div>
+
+      <!-- Comparativo de Faturas dos Cartões (Mês Atual vs Próximo Mês) -->
+      <div class="card-surface p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <i data-lucide="credit-card" class="w-4 h-4 text-purple-600 dark:text-purple-400"></i>
+              Faturas dos Cartões: <span class="active-month-text">Jan/27</span> vs. <span class="next-month-text">Fev/27</span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Veja quanto muda de uma fatura para a próxima em cada cartão</p>
+          </div>
+        </div>
+        <div id="mesCardsComparison" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- Lista de Despesas/Faturas com ajuste rápido do mês atual e próxima fatura -->
+      <div class="card-surface p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Despesas &amp; Faturas Variáveis</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Clique em <strong>Próx. Fatura</strong> para definir um valor diferente para o próximo mês ou qualquer outro mês</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs uppercase">
+                <th class="py-2.5 px-3 font-semibold">Despesa / Cartão</th>
+                <th class="py-2.5 px-3 font-semibold">Pagamento</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Mês Atual (<span class="active-month-text">Jan/27</span>)</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Próx. Fatura (<span class="next-month-text">Fev/27</span>)</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Diferença</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="mesExpensesTable" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: COMPRAS FUTURAS -->
     <section id="tab-compras" class="tab-panel hidden space-y-6 fade-in">
       <div id="comprasAdvisorAlert" class="rounded-2xl p-4 border flex items-start gap-3"></div>
 
@@ -399,7 +482,7 @@
       <div id="purchasesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- ABA 4: NEGOCIAÇÕES (SERASA) -->
+    <!-- ABA 5: NEGOCIAÇÕES (SERASA) -->
     <section id="tab-negociacoes" class="tab-panel hidden space-y-6 fade-in">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
