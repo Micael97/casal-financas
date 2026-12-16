@@ -124,6 +124,11 @@ function openExpenseModal(existing = null) {
     `<option value="${mk}" ${mk === nextKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
   ).join('');
 
+  const debtStartMonth = existing?.startMonth || activeKey;
+  const startMonthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === debtStartMonth ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
   openModal(
     existing ? `Editar Despesa (${activeLabel})` : `Nova Despesa ou Fatura (${activeLabel})`,
     `
@@ -197,10 +202,16 @@ function openExpenseModal(existing = null) {
 
       <!-- Dívida Parcelada -->
       <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
-        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Se for Dívida / Compra Parcelada (Juros + IOF):</p>
-        <div class="grid grid-cols-2 gap-3">
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Se for Dívida / Compra Parcelada (encerra automaticamente):</p>
+        <div class="grid grid-cols-3 gap-2">
           <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Parcelas Restantes</label>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mês de Início</label>
+            <select name="startMonth" class="${INPUT_CLS}">
+              ${startMonthOptions}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Parcelas Rest.</label>
             <input name="remainingMonths" id="modalRemainingMonths" type="number" min="0" max="120" value="${existing?.remainingMonths ?? 0}" class="${INPUT_CLS}" />
           </div>
           <div>
@@ -247,6 +258,7 @@ function openExpenseModal(existing = null) {
         monthlyAmounts,
         limit: Math.max(0, parseMoney(fd.get('limit'))),
         isDebt,
+        startMonth: isDebt ? clampMonthKey(fd.get('startMonth') || activeKey) : (existing?.startMonth || activeKey),
         remainingMonths: isDebt ? Math.max(1, rem) : 0,
         interestRate: isDebt ? Math.max(0, parseMoney(fd.get('interestRate'))) : 0,
         hasIof: isDebt ? fd.get('hasIof') === 'on' : false
