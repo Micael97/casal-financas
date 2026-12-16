@@ -1,9 +1,12 @@
 /* ==========================================================================
-   js/data.js — Dados iniciais, cartões, persistência (localStorage) e Backup JSON
-   Edite getDefaultState() se quiser mudar os valores padrão de exemplo.
+   js/data.js — Dados iniciais, cartões, persistência robusta (localStorage + IndexedDB) e Backup JSON
    ========================================================================== */
 
 const STORAGE_KEY = 'conselheiro_micael_adria_v2';
+const LEGACY_STORAGE_KEY = 'conselheiro_micael_adria_v1';
+const IDB_NAME = 'conselheiro_casal_db';
+const IDB_STORE = 'state_store';
+const IDB_KEY = 'main_state';
 
 function getDefaultCards() {
   return [
@@ -14,17 +17,21 @@ function getDefaultCards() {
 }
 
 function getDefaultState() {
+  const defaultMonth = typeof getDefaultMonthKey === 'function' ? getDefaultMonthKey() : '2027-01';
   return {
     activeTab: 'saldo',
     activeProfile: 'Casal', // 'Casal' | 'Micael' | 'Adria'
+    activeMonth: defaultMonth,
     simulateCuts: false,
     expenseCategoryFilter: 'all',
     expensePaymentFilter: 'all',
     bannerDismissed: false,
+    lastSavedAt: null,
     settings: {
       investmentGoal: 250,
       spendingLimitPct: 75,
-      strategy: 'avalanche' // 'avalanche' | 'snowball'
+      strategy: 'avalanche', // 'avalanche' | 'snowball'
+      theme: 'light'
     },
     cards: getDefaultCards(),
     incomes: [
@@ -33,15 +40,15 @@ function getDefaultState() {
       { id: 'inc-3', name: 'Renda Extra Casal', owner: 'Casal', amount: 450 }
     ],
     expenses: [
-      { id: 'exp-1', name: 'Aluguel e Condomínio', owner: 'Casal', category: 'Fixa', paymentMethod: 'Pix', cardId: '', amount: 1550, limit: 1600, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-2', name: 'Mercado e Feira', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-sicredi', amount: 1180, limit: 980, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-3', name: 'Cartão Rotativo / Fatura Parcelada', owner: 'Micael', category: 'Dívida', paymentMethod: 'Cartão', cardId: 'card-neon', amount: 920, limit: 0, isDebt: true, remainingMonths: 7, interestRate: 9.8, hasIof: true },
-      { id: 'exp-4', name: 'Delivery e Lazer Fim de Semana', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 640, limit: 300, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-5', name: 'Empréstimo Pessoal Banco', owner: 'Adria', category: 'Dívida', paymentMethod: 'Boleto', cardId: '', amount: 580, limit: 0, isDebt: true, remainingMonths: 4, interestRate: 4.2, hasIof: true },
-      { id: 'exp-6', name: 'Transporte e Combustível', owner: 'Micael', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 480, limit: 450, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-7', name: 'Luz, Água e Internet', owner: 'Casal', category: 'Fixa', paymentMethod: 'Boleto', cardId: '', amount: 460, limit: 480, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-8', name: 'Assinaturas e Apps', owner: 'Adria', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 220, limit: 100, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-9', name: 'Saúde e Farmácia', owner: 'Adria', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 190, limit: 220, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false }
+      { id: 'exp-1', name: 'Aluguel e Condomínio', owner: 'Casal', category: 'Fixa', paymentMethod: 'Pix', cardId: '', amount: 1550, monthlyAmounts: {}, limit: 1600, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-2', name: 'Mercado e Feira', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-sicredi', amount: 1180, monthlyAmounts: {}, limit: 980, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-3', name: 'Cartão Rotativo / Fatura Parcelada', owner: 'Micael', category: 'Dívida', paymentMethod: 'Cartão', cardId: 'card-neon', amount: 920, monthlyAmounts: {}, limit: 0, isDebt: true, remainingMonths: 7, interestRate: 9.8, hasIof: true },
+      { id: 'exp-4', name: 'Delivery e Lazer Fim de Semana', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 640, monthlyAmounts: {}, limit: 300, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-5', name: 'Empréstimo Pessoal Banco', owner: 'Adria', category: 'Dívida', paymentMethod: 'Boleto', cardId: '', amount: 580, monthlyAmounts: {}, limit: 0, isDebt: true, remainingMonths: 4, interestRate: 4.2, hasIof: true },
+      { id: 'exp-6', name: 'Transporte e Combustível', owner: 'Micael', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 480, monthlyAmounts: {}, limit: 450, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-7', name: 'Luz, Água e Internet', owner: 'Casal', category: 'Fixa', paymentMethod: 'Boleto', cardId: '', amount: 460, monthlyAmounts: {}, limit: 480, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-8', name: 'Assinaturas e Apps', owner: 'Adria', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 220, monthlyAmounts: {}, limit: 100, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-9', name: 'Saúde e Farmácia', owner: 'Adria', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 190, monthlyAmounts: {}, limit: 220, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false }
     ],
     negotiations: [
       {
@@ -92,27 +99,91 @@ function getDefaultState() {
 
 function normalizeState(parsed) {
   const def = getDefaultState();
-  const cards = Array.isArray(parsed.cards) && parsed.cards.length > 0 ? parsed.cards : getDefaultCards();
+  if (!parsed || typeof parsed !== 'object') return def;
+
+  // Preserva listas vazias caso o usuário tenha apagado intencionalmente
+  const cards = Array.isArray(parsed.cards) ? parsed.cards : getDefaultCards();
+  const incomes = Array.isArray(parsed.incomes) ? parsed.incomes : def.incomes;
+  const negotiations = Array.isArray(parsed.negotiations) ? parsed.negotiations : def.negotiations;
+  const futurePurchases = Array.isArray(parsed.futurePurchases) ? parsed.futurePurchases : def.futurePurchases;
   const expenses = Array.isArray(parsed.expenses)
     ? parsed.expenses.map(e => ({
         paymentMethod: 'Pix',
         cardId: '',
-        ...e
+        monthlyAmounts: {},
+        ...e,
+        monthlyAmounts: (e && typeof e.monthlyAmounts === 'object' && e.monthlyAmounts !== null)
+          ? { ...e.monthlyAmounts }
+          : {}
       }))
     : def.expenses;
 
   return {
     ...def,
     ...parsed,
+    activeMonth: parsed.activeMonth || def.activeMonth,
     cards,
+    incomes,
     expenses,
+    negotiations,
+    futurePurchases,
     settings: { ...def.settings, ...(parsed.settings || {}) }
   };
 }
 
+/* --- Espelho em IndexedDB para evitar perda de dados --- */
+function openStateDB() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('No IndexedDB'));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function saveStateToIndexedDB(appState) {
+  try {
+    openStateDB().then(db => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(JSON.stringify(appState), IDB_KEY);
+    }).catch(() => {});
+  } catch (e) {
+    // Ignora caso IndexedDB esteja indisponível
+  }
+}
+
+function loadStateFromIndexedDB(callback) {
+  try {
+    openStateDB().then(db => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess = () => {
+        if (req.result) {
+          try {
+            callback(normalizeState(JSON.parse(req.result)));
+          } catch (e) {
+            callback(null);
+          }
+        } else {
+          callback(null);
+        }
+      };
+      req.onerror = () => callback(null);
+    }).catch(() => callback(null));
+  } catch (e) {
+    callback(null);
+  }
+}
+
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('conselheiro_micael_adria_v1');
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return getDefaultState();
     return normalizeState(JSON.parse(raw));
   } catch (e) {
@@ -122,9 +193,14 @@ function loadState() {
 
 function saveState(appState) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    appState.lastSavedAt = new Date().toISOString();
+    const serialized = JSON.stringify(appState);
+    localStorage.setItem(STORAGE_KEY, serialized);
+    saveStateToIndexedDB(appState);
+    return true;
   } catch (e) {
-    // Ignora bloqueio de storage
+    saveStateToIndexedDB(appState);
+    return false;
   }
 }
 
@@ -143,20 +219,31 @@ function getFilteredData(appState) {
   };
 }
 
-function computeCardUsage(card, allExpenses) {
+function computeCardUsage(card, allExpenses, monthKey) {
+  const activeKey = monthKey || getDefaultMonthKey();
+  const nextKey = shiftMonthKey(activeKey, 1);
+
   const linked = allExpenses.filter(e => e.paymentMethod === 'Cartão' && e.cardId === card.id);
   let monthlyCommitted = 0;
+  let nextMonthCommitted = 0;
   let totalLimitUsed = 0;
 
   linked.forEach(e => {
+    const curVal = getExpenseAmountForMonth(e, activeKey);
+    const nextVal = getExpenseAmountForMonth(e, nextKey);
+
     if (e.isDebt) {
       if (e.remainingMonths > 0) {
-        monthlyCommitted += e.amount;
-        totalLimitUsed += e.amount * e.remainingMonths;
+        monthlyCommitted += curVal;
+        totalLimitUsed += curVal * e.remainingMonths;
+        if (e.remainingMonths > 1) {
+          nextMonthCommitted += nextVal;
+        }
       }
     } else {
-      monthlyCommitted += e.amount;
-      totalLimitUsed += e.amount;
+      monthlyCommitted += curVal;
+      nextMonthCommitted += nextVal;
+      totalLimitUsed += curVal;
     }
   });
 
@@ -165,8 +252,11 @@ function computeCardUsage(card, allExpenses) {
   const remainingSafeLimit = card.safeLimit > 0 ? card.safeLimit - monthlyCommitted : null;
 
   return {
+    activeKey,
+    nextKey,
     linkedCount: linked.length,
     monthlyCommitted,
+    nextMonthCommitted,
     totalLimitUsed,
     remainingBankLimit,
     bankLimitPct,
