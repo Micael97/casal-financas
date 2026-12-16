@@ -1,6 +1,5 @@
 /* ==========================================================================
-   js/finance.js — Fórmulas financeiras (IOF Brasil 2026, Juros Price, Projeção)
-   Edite aqui se quiser alterar alíquotas de IOF ou rendimento estimado.
+   js/finance.js — Fórmulas financeiras (IOF Brasil 2026, Juros Price, Meses e Projeção)
    ========================================================================== */
 
 const IOF_FIXED_RATE = 0.0038;          // 0,38% adicional fixo (PF crédito)
@@ -9,10 +8,26 @@ const IOF_MAX_DAYS = 365;               // Limite legal de 365 dias
 const ESTIMATED_MONTHLY_YIELD = 0.0085; // ~0,85% a.m. líquido estimado (CDI/Selic)
 
 const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTH_FULL_NAMES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
 
 function formatBRL(value) {
   const num = Number.isFinite(value) ? value : 0;
   return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function parseMoney(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const cleaned = String(value ?? '').trim().replace(/\s+/g, '');
+  if (!cleaned) return 0;
+  // Suporta "1.250,50" ou "1250.50" ou "150,50"
+  const normalized = cleaned.includes(',') && cleaned.includes('.')
+    ? cleaned.replace(/\./g, '').replace(',', '.')
+    : cleaned.replace(',', '.');
+  const num = parseFloat(normalized);
+  return Number.isFinite(num) ? num : 0;
 }
 
 function escapeHtml(str) {
@@ -22,6 +37,52 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function getDefaultMonthKey() {
+  const now = new Date();
+  // Se estamos em dezembro, sugere janeiro do próximo ano como padrão; senão mês atual
+  let year = now.getFullYear();
+  let month = now.getMonth() + 1; // 1..12
+  if (month === 12) {
+    year += 1;
+    month = 1;
+  }
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+function shiftMonthKey(monthKey, offset) {
+  const [yStr, mStr] = String(monthKey || getDefaultMonthKey()).split('-');
+  const y = parseInt(yStr, 10) || new Date().getFullYear();
+  const m = (parseInt(mStr, 10) || 1) - 1;
+  const d = new Date(y, m + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthLabel(monthKey, full = false) {
+  const [yStr, mStr] = String(monthKey || getDefaultMonthKey()).split('-');
+  const mIdx = Math.max(0, Math.min(11, (parseInt(mStr, 10) || 1) - 1));
+  if (full) return `${MONTH_FULL_NAMES[mIdx]}/${yStr}`;
+  return `${MONTH_NAMES[mIdx]}/${String(yStr).slice(-2)}`;
+}
+
+function getAvailableMonthKeys(baseMonthKey) {
+  // Gera lista de 15 meses: 2 meses antes até 12 meses depois (ex: Nov/26 .. Jan/28)
+  const keys = [];
+  const anchor = baseMonthKey || getDefaultMonthKey();
+  for (let i = -2; i <= 12; i++) {
+    keys.push(shiftMonthKey(anchor, i));
+  }
+  return keys;
+}
+
+function getExpenseAmountForMonth(exp, monthKey) {
+  if (!exp) return 0;
+  if (monthKey && exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, monthKey)) {
+    const v = Number(exp.monthlyAmounts[monthKey]);
+    if (Number.isFinite(v) && v >= 0) return v;
+  }
+  return Number(exp.amount) || 0;
 }
 
 function calcIOF(principal, months, hasIof) {
@@ -78,16 +139,17 @@ function computeNegotiationMetrics(neg) {
   };
 }
 
-function computeExpenseInterestIof(exp) {
+function computeExpenseInterestIof(exp, monthKey) {
   if (!exp.isDebt || exp.remainingMonths <= 0) {
     return { monthlyInterestIof: 0, totalRemaining: 0, totalIof: 0, totalInterest: 0 };
   }
   const n = exp.remainingMonths;
   const rate = Math.max(0, exp.interestRate) / 100;
-  const totalRemaining = exp.amount * n;
+  const monthlyVal = getExpenseAmountForMonth(exp, monthKey);
+  const totalRemaining = monthlyVal * n;
   let principalEst = totalRemaining;
   if (rate > 0) {
-    principalEst = exp.amount * (1 - Math.pow(1 + rate, -n)) / rate;
+    principalEst = monthlyVal * (1 - Math.pow(1 + rate, -n)) / rate;
   }
   const totalIof = calcIOF(principalEst, n, exp.hasIof);
   const totalInterest = Math.max(0, totalRemaining - principalEst);
@@ -96,7 +158,8 @@ function computeExpenseInterestIof(exp) {
   return { monthlyInterestIof, totalRemaining, totalIof, totalInterest };
 }
 
-function computeSnapshot(appState) {
+function computeSnapshot(appState, overrideMonthKey) {
+  const monthKey = overrideMonthKey || appState.activeMonth || getDefaultMonthKey();
   const { incomes, expenses, negotiations } = getFilteredData(appState);
   const totalIncome = incomes.reduce((acc, i) => acc + i.amount, 0);
 
@@ -109,19 +172,20 @@ function computeSnapshot(appState) {
   const overLimitItems = [];
 
   expenses.forEach(exp => {
-    const effectiveAmount = (appState.simulateCuts && !exp.isDebt && exp.limit > 0 && exp.amount > exp.limit)
+    const monthVal = getExpenseAmountForMonth(exp, monthKey);
+    const effectiveAmount = (appState.simulateCuts && !exp.isDebt && exp.limit > 0 && monthVal > exp.limit)
       ? exp.limit
-      : exp.amount;
+      : monthVal;
 
-    if (!exp.isDebt && exp.limit > 0 && exp.amount > exp.limit) {
-      const excess = exp.amount - exp.limit;
+    if (!exp.isDebt && exp.limit > 0 && monthVal > exp.limit) {
+      const excess = monthVal - exp.limit;
       potentialCutsTotal += excess;
-      overLimitItems.push({ ...exp, excess });
+      overLimitItems.push({ ...exp, amount: monthVal, excess });
     }
 
     if (exp.isDebt && exp.remainingMonths > 0) {
-      debtMonthlyTotal += exp.amount;
-      monthlyInterestIof += computeExpenseInterestIof(exp).monthlyInterestIof;
+      debtMonthlyTotal += monthVal;
+      monthlyInterestIof += computeExpenseInterestIof(exp, monthKey).monthlyInterestIof;
     } else if (exp.category === 'Fixa') {
       fixedTotal += effectiveAmount;
     } else {
@@ -146,6 +210,7 @@ function computeSnapshot(appState) {
   const spendingLimitValue = totalIncome * (appState.settings.spendingLimitPct / 100);
 
   return {
+    monthKey,
     totalIncome,
     fixedTotal,
     variableTotal,
@@ -168,25 +233,22 @@ function compute12MonthProjection(appState) {
     ? appState.settings.investmentGoal
     : Math.round(appState.settings.investmentGoal / 2);
 
-  const now = new Date();
-  const startMonthIndex = (now.getMonth() + 1) % 12;
-  const startYear = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
-
+  const startKey = appState.activeMonth || getDefaultMonthKey();
   const rows = [];
   let accumulatedInvestment = 0;
   let firstGreenMonth = null;
 
   for (let m = 0; m < 12; m++) {
-    const monthIdx = (startMonthIndex + m) % 12;
-    const year = startYear + Math.floor((startMonthIndex + m) / 12);
-    const label = `${MONTH_NAMES[monthIdx]}/${String(year).slice(-2)}`;
+    const monthKey = shiftMonthKey(startKey, m);
+    const label = formatMonthLabel(monthKey, false);
 
     let outflow = 0;
     expenses.forEach(exp => {
+      const monthVal = getExpenseAmountForMonth(exp, monthKey);
       if (exp.isDebt) {
-        if (m < exp.remainingMonths) outflow += exp.amount;
+        if (m < exp.remainingMonths) outflow += monthVal;
       } else {
-        const val = (appState.simulateCuts && exp.limit > 0 && exp.amount > exp.limit) ? exp.limit : exp.amount;
+        const val = (appState.simulateCuts && exp.limit > 0 && monthVal > exp.limit) ? exp.limit : monthVal;
         outflow += val;
       }
     });
@@ -210,6 +272,7 @@ function compute12MonthProjection(appState) {
     accumulatedInvestment = accumulatedInvestment * (1 + ESTIMATED_MONTHLY_YIELD) + monthlyContribution;
 
     rows.push({
+      monthKey,
       label,
       income: totalIncome,
       outflow,
