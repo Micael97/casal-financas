@@ -97,6 +97,19 @@ function getDefaultState() {
   };
 }
 
+function sanitizeMonthlyAmounts(rawObj) {
+  const clean = {};
+  if (!rawObj || typeof rawObj !== 'object') return clean;
+  Object.keys(rawObj).forEach(k => {
+    // Mantém apenas meses de 2027 em diante (descarta lixo de 2026 para trás)
+    if (/^\d{4}-\d{2}$/.test(k) && k >= '2027-01' && k <= '2027-12') {
+      const v = Number(rawObj[k]);
+      if (Number.isFinite(v) && v >= 0) clean[k] = v;
+    }
+  });
+  return clean;
+}
+
 function normalizeState(parsed) {
   const def = getDefaultState();
   if (!parsed || typeof parsed !== 'object') return def;
@@ -112,16 +125,18 @@ function normalizeState(parsed) {
         cardId: '',
         monthlyAmounts: {},
         ...e,
-        monthlyAmounts: (e && typeof e.monthlyAmounts === 'object' && e.monthlyAmounts !== null)
-          ? { ...e.monthlyAmounts }
-          : {}
+        monthlyAmounts: sanitizeMonthlyAmounts(e && e.monthlyAmounts)
       }))
     : def.expenses;
+
+  const safeMonth = typeof clampMonthKey === 'function'
+    ? clampMonthKey(parsed.activeMonth || def.activeMonth)
+    : '2027-01';
 
   return {
     ...def,
     ...parsed,
-    activeMonth: parsed.activeMonth || def.activeMonth,
+    activeMonth: safeMonth,
     cards,
     incomes,
     expenses,
@@ -220,7 +235,7 @@ function getFilteredData(appState) {
 }
 
 function computeCardUsage(card, allExpenses, monthKey) {
-  const activeKey = monthKey || getDefaultMonthKey();
+  const activeKey = typeof clampMonthKey === 'function' ? clampMonthKey(monthKey || getDefaultMonthKey()) : '2027-01';
   const nextKey = shiftMonthKey(activeKey, 1);
 
   const linked = allExpenses.filter(e => e.paymentMethod === 'Cartão' && e.cardId === card.id);
