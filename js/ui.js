@@ -198,7 +198,8 @@ function renderSaldoTab(appState) {
   const lossCandidates = [];
   expenses.forEach(exp => {
     const val = getExpenseAmountForMonth(exp, activeKey);
-    if (exp.isDebt && exp.remainingMonths > 0) {
+    const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
+    if (exp.isDebt && debtStatus.isActive) {
       const d = computeExpenseInterestIof(exp, activeKey);
       lossCandidates.push({
         title: exp.name,
@@ -305,7 +306,7 @@ function renderSaldoTab(appState) {
   }
 
   const highInterestDebt = expenses
-    .filter(e => e.isDebt && e.remainingMonths > 0)
+    .filter(e => e.isDebt && getDebtStatusForMonth(e, activeKey).isActive)
     .sort((a, b) => b.interestRate - a.interestRate)[0];
   if (highInterestDebt) {
     steps.push({
@@ -357,17 +358,20 @@ function renderSaldoTab(appState) {
     }
   });
   expenses.forEach(exp => {
-    if (exp.isDebt && exp.remainingMonths > 0) {
-      const val = getExpenseAmountForMonth(exp, activeKey);
-      allActiveDebts.push({
-        name: exp.name,
-        owner: exp.owner,
-        remainingInstallments: exp.remainingMonths,
-        remainingBalance: val * exp.remainingMonths,
-        installment: val,
-        rate: exp.interestRate,
-        isNear: exp.remainingMonths <= 2
-      });
+    if (exp.isDebt) {
+      const st = getDebtStatusForMonth(exp, activeKey);
+      if (st.isActive) {
+        const val = getExpenseAmountForMonth(exp, activeKey);
+        allActiveDebts.push({
+          name: exp.name,
+          owner: exp.owner,
+          remainingInstallments: st.remainingAtMonth,
+          remainingBalance: val * st.remainingAtMonth,
+          installment: val,
+          rate: exp.interestRate,
+          isNear: st.remainingAtMonth <= 2
+        });
+      }
     }
   });
 
@@ -580,9 +584,12 @@ function renderDespesasTab(appState) {
     };
 
     expContainer.innerHTML = filteredExp.map(exp => {
+      const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
+      const isDebtEnded = Boolean(exp.isDebt && debtStatus.isPaidOff);
+      const isDebtFuture = Boolean(exp.isDebt && debtStatus.isBeforeStart);
       const curVal = getExpenseAmountForMonth(exp, activeKey);
       const nextVal = getExpenseAmountForMonth(exp, nextKey);
-      const hasDiffNext = Math.abs(nextVal - curVal) >= 0.01;
+      const hasDiffNext = !isDebtEnded && Math.abs(nextVal - curVal) >= 0.01;
       const isOver = !exp.isDebt && exp.limit > 0 && curVal > exp.limit;
       const pct = (!exp.isDebt && exp.limit > 0) ? Math.min(100, (curVal / exp.limit) * 100) : 0;
       const debtInfo = exp.isDebt ? computeExpenseInterestIof(exp, activeKey) : null;
@@ -592,27 +599,47 @@ function renderDespesasTab(appState) {
         : null;
       const methodLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
 
+      const cardStyle = isDebtEnded
+        ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15 opacity-75'
+        : isDebtFuture
+        ? 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 opacity-75'
+        : isOver
+        ? 'border-rose-300 dark:border-rose-500/45 bg-rose-50/40 dark:bg-rose-950/25'
+        : exp.isDebt
+        ? 'border-amber-200 dark:border-amber-500/35 bg-amber-50/30 dark:bg-amber-950/15'
+        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60';
+
       return `
-        <div class="p-4 rounded-xl border ${isOver ? 'border-rose-300 dark:border-rose-500/45 bg-rose-50/40 dark:bg-rose-950/25' : exp.isDebt ? 'border-amber-200 dark:border-amber-500/35 bg-amber-50/30 dark:bg-amber-950/15' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="p-4 rounded-xl border ${cardStyle} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex-1 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(exp.name)}</span>
+              <span class="text-sm font-bold ${isDebtEnded ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(exp.name)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(exp.owner)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${escapeHtml(methodLabel)}</span>
+              ${isDebtEnded ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">ENCERRADA EM ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>` : ''}
+              ${isDebtFuture ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">INICIA EM ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</span>` : ''}
               ${hasDiffNext ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35">Próx. ${escapeHtml(nextLabel)}: ${formatBRL(nextVal)}</span>` : ''}
               ${isOver ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(curVal - exp.limit)})</span>` : ''}
-              ${exp.isDebt && exp.remainingMonths <= 2 && exp.remainingMonths > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
+              ${exp.isDebt && debtStatus.isActive && debtStatus.remainingAtMonth <= 2 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
             </div>
 
-            ${exp.isDebt ? `
+            ${exp.isDebt ? (isDebtEnded ? `
+              <div class="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                Dívida quitada após ${exp.remainingMonths}x (${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))} a ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}). Não soma mais em ${escapeHtml(activeLabel)}.
+              </div>
+            ` : isDebtFuture ? `
+              <div class="text-xs text-slate-500 dark:text-slate-400">
+                Programada para iniciar em <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</strong> (${exp.remainingMonths}x). Não soma em ${escapeHtml(activeLabel)}.
+              </div>
+            ` : `
               <div class="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>Parcelas restantes: <strong class="text-slate-900 dark:text-slate-200">${exp.remainingMonths}x</strong></span>
+                <span>Restam em ${escapeHtml(activeLabel)}: <strong class="text-slate-900 dark:text-slate-200">${debtStatus.remainingAtMonth}x</strong> (encerra ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))})</span>
                 <span>Juros: <strong class="text-slate-900 dark:text-slate-200">${exp.interestRate}% a.m.</strong></span>
                 <span>IOF: <strong class="text-slate-900 dark:text-slate-200">${exp.hasIof ? formatBRL(debtInfo.totalIof) : 'Isento'}</strong></span>
                 <span>Encargos totais est.: <strong class="text-rose-700 dark:text-rose-400">${formatBRL(debtInfo.totalInterest + debtInfo.totalIof)}</strong></span>
               </div>
-            ` : exp.limit > 0 ? `
+            `) : exp.limit > 0 ? `
               <div class="max-w-md space-y-1">
                 <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
                   <span>Teto recomendado: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(exp.limit)}</strong></span>
@@ -627,13 +654,13 @@ function renderDespesasTab(appState) {
 
           <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
             <div class="text-left sm:text-right">
-              <p class="text-base font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
+              <p class="text-base font-extrabold ${isDebtEnded ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
             </div>
             <div class="flex items-center gap-1">
               <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="px-2 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/30 transition" title="Definir valor de outro mês / próxima fatura">
                 Próx. Fatura
               </button>
-              ${exp.isDebt && exp.remainingMonths > 0 ? `
+              ${exp.isDebt && debtStatus.isActive ? `
                 <button type="button" data-action="pay-expense-debt" data-id="${exp.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-500/30 transition" title="Registrar 1 parcela paga">
                   -1 Parc.
                 </button>
@@ -761,8 +788,9 @@ function renderMesTab(appState) {
       tableEl.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma despesa cadastrada neste perfil.</td></tr>`;
     } else {
       tableEl.innerHTML = expenses.map(exp => {
+        const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
         const curVal = getExpenseAmountForMonth(exp, activeKey);
-        const nextVal = (exp.isDebt && exp.remainingMonths <= 1) ? 0 : getExpenseAmountForMonth(exp, nextKey);
+        const nextVal = getExpenseAmountForMonth(exp, nextKey);
         const diff = nextVal - curVal;
         const method = exp.paymentMethod || 'Pix';
         const cardObj = method === 'Cartão' && exp.cardId
@@ -774,7 +802,17 @@ function renderMesTab(appState) {
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
             <td class="py-2.5 px-3">
               <div class="font-bold text-slate-900 dark:text-slate-100">${escapeHtml(exp.name)}</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(exp.owner)} &bull; ${escapeHtml(exp.category)}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                ${escapeHtml(exp.owner)} &bull; ${escapeHtml(exp.category)}${
+                  exp.isDebt
+                    ? (debtStatus.isPaidOff
+                        ? ` &bull; <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Encerrada em ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>`
+                        : debtStatus.isBeforeStart
+                        ? ` &bull; Inicia ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}`
+                        : ` &bull; Restam ${debtStatus.remainingAtMonth}x (até ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))})`)
+                    : ''
+                }
+              </div>
             </td>
             <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">${escapeHtml(payLabel)}</td>
             <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">${formatBRL(curVal)}</td>
@@ -798,9 +836,10 @@ function renderMesTab(appState) {
 }
 
 function renderComprasTab(appState) {
+  const activeKey = appState.activeMonth || getDefaultMonthKey();
   const snap = computeSnapshot(appState);
   const { futurePurchases, expenses, negotiations } = getFilteredData(appState);
-  const hasHighDebt = expenses.some(e => e.isDebt && e.remainingMonths > 0 && e.interestRate >= 3)
+  const hasHighDebt = expenses.some(e => e.isDebt && getDebtStatusForMonth(e, activeKey).isActive && e.interestRate >= 3)
     || negotiations.some(n => n.paidInstallments < n.totalInstallments);
 
   const alertBox = document.getElementById('comprasAdvisorAlert');
