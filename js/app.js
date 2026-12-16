@@ -555,13 +555,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const handleReset = () => {
     openModal(
-      'Restaurar Dados de Exemplo?',
-      `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai substituir os dados atuais pelos valores iniciais (mantendo Sicredi R$ 1.500, Neon R$ 3.000 e Mercado Pago R$ 700). Deseja continuar?</p>`,
+      'Zerar Todas as Informações?',
+      `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai apagar todas as receitas, despesas, cartões, compras futuras e negociações para você começar tudo do zero. Deseja continuar?</p>`,
       () => {
         const currentTheme = state.settings.theme || 'light';
-        state = getDefaultState();
-        state.settings.theme = currentTheme;
-        commitAndRender('Dados de exemplo restaurados!');
+        state = {
+          ...getDefaultState(),
+          activeMonth: getDefaultMonthKey(),
+          simulateCuts: false,
+          expenseCategoryFilter: 'all',
+          expensePaymentFilter: 'all',
+          cards: [],
+          incomes: [],
+          expenses: [],
+          negotiations: [],
+          futurePurchases: [],
+          settings: {
+            ...getDefaultState().settings,
+            theme: currentTheme
+          }
+        };
+        commitAndRender('Todas as informações foram zeradas!');
       }
     );
   };
