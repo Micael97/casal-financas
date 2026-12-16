@@ -123,8 +123,12 @@ function normalizeState(parsed) {
     ? parsed.expenses.map(e => ({
         paymentMethod: 'Pix',
         cardId: '',
+        startMonth: '2027-01',
         monthlyAmounts: {},
         ...e,
+        startMonth: (e && /^\d{4}-\d{2}$/.test(String(e.startMonth || '')) && e.startMonth >= '2027-01' && e.startMonth <= '2027-12')
+          ? e.startMonth
+          : '2027-01',
         monthlyAmounts: sanitizeMonthlyAmounts(e && e.monthlyAmounts)
       }))
     : def.expenses;
@@ -248,12 +252,19 @@ function computeCardUsage(card, allExpenses, monthKey) {
     const nextVal = getExpenseAmountForMonth(e, nextKey);
 
     if (e.isDebt) {
-      if (e.remainingMonths > 0) {
+      const curStatus = typeof getDebtStatusForMonth === 'function'
+        ? getDebtStatusForMonth(e, activeKey)
+        : { isActive: e.remainingMonths > 0, remainingAtMonth: e.remainingMonths };
+      const nextStatus = typeof getDebtStatusForMonth === 'function'
+        ? getDebtStatusForMonth(e, nextKey)
+        : { isActive: e.remainingMonths > 1, remainingAtMonth: Math.max(0, e.remainingMonths - 1) };
+
+      if (curStatus.isActive) {
         monthlyCommitted += curVal;
-        totalLimitUsed += curVal * e.remainingMonths;
-        if (e.remainingMonths > 1) {
-          nextMonthCommitted += nextVal;
-        }
+        totalLimitUsed += curVal * curStatus.remainingAtMonth;
+      }
+      if (nextStatus.isActive) {
+        nextMonthCommitted += nextVal;
       }
     } else {
       monthlyCommitted += curVal;
