@@ -14,7 +14,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-06" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-07" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -321,7 +321,7 @@
             </button>
           </div>
         </div>
-        <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+        <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
       </div>
 
       <!-- Despesas & Dívidas Mensais -->
@@ -336,19 +336,26 @@
             <p class="text-xs text-slate-500 dark:text-slate-400">Edite qualquer despesa para ajustar o mês atual ou informar um valor diferente para a próxima fatura</p>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
-            <select id="expenseCategoryFilter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <div class="relative flex-1 sm:flex-initial min-w-[175px]">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="expenseSearchInput" type="text" placeholder="Pesquisar despesa..." autocomplete="off" class="w-full sm:w-48 h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button id="btnClearExpenseSearch" type="button" title="Limpar pesquisa" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <select id="expenseCategoryFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="all">Todas categorias</option>
               <option value="Fixa">Fixas</option>
               <option value="Variável">Variáveis</option>
               <option value="Dívida">Dívidas Parceladas</option>
             </select>
-            <select id="expensePaymentFilter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <select id="expensePaymentFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="all">Todos pagamentos</option>
               <option value="Cartão">Cartão</option>
               <option value="Pix">Pix</option>
               <option value="Boleto">Boleto</option>
             </select>
-            <button id="btnAddExpense" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition">
+            <button id="btnAddExpense" type="button" class="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition whitespace-nowrap">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Nova Despesa / Dívida</span>
             </button>
@@ -638,11 +645,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-06"></script>
-  <script src="js/data.js?v=2027-06"></script>
-  <script src="js/charts.js?v=2027-06"></script>
-  <script src="js/ui.js?v=2027-06"></script>
-  <script src="js/app.js?v=2027-06"></script>
-  <script src="js/firebase.js?v=2027-06"></script>
+  <script src="js/finance.js?v=2027-07"></script>
+  <script src="js/data.js?v=2027-07"></script>
+  <script src="js/charts.js?v=2027-07"></script>
+  <script src="js/ui.js?v=2027-07"></script>
+  <script src="js/app.js?v=2027-07"></script>
+  <script src="js/firebase.js?v=2027-07"></script>
 </body>
 </html>
