@@ -115,7 +115,7 @@ function openCardModal(existing = null) {
       } else {
         state.cards.push(item);
       }
-      commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salvo!');
+      commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salva!');
     }
   );
 }
@@ -654,6 +654,32 @@ function openNegotiationModal(existing = null) {
   );
 }
 
+let pendingPhotoProfile = null;
+
+function compressImageToDataUrl(file, maxSize = 360, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Falha ao ler imagem.'));
+    reader.onload = ev => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Imagem inválida.'));
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = Math.floor((img.width - side) / 2);
+        const sy = Math.floor((img.height - side) / 2);
+        const canvas = document.createElement('canvas');
+        canvas.width = maxSize;
+        canvas.height = maxSize;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(ev.target?.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   // Recuperação automática do IndexedDB caso localStorage tenha sido limpo pelo navegador
   try {
@@ -706,6 +732,90 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Clique no brasão para ampliar
+  document.getElementById('btnBrandCrest')?.addEventListener('click', () => {
+    openPhotoLightbox({
+      title: 'Brasão Lima & Sousa',
+      src: 'brasao-casal.png',
+      isCrest: true
+    });
+  });
+
+  // Clique na foto circular de Casal / Micael / Adria para expandir ou adicionar foto
+  document.querySelectorAll('[data-avatar-trigger]').forEach(slot => {
+    const openAvatar = e => {
+      e.stopPropagation();
+      const prof = slot.dataset.avatarTrigger;
+      const src = (state.settings.profilePhotos && state.settings.profilePhotos[prof]) || '';
+      openPhotoLightbox({
+        title: prof === 'Casal' ? 'Foto do Casal' : `Foto de ${prof}`,
+        src,
+        isCircle: true,
+        profile: prof
+      });
+    };
+    slot.addEventListener('click', openAvatar);
+    slot.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openAvatar(e);
+      }
+    });
+  });
+
+  // Upload e compressão automática da foto do perfil (sincroniza no Firebase)
+  const inputProfilePhoto = document.getElementById('inputProfilePhoto');
+  if (inputProfilePhoto) {
+    inputProfilePhoto.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      const prof = pendingPhotoProfile;
+      inputProfilePhoto.value = '';
+      if (!file || !prof) return;
+      try {
+        const dataUrl = await compressImageToDataUrl(file, 360, 0.8);
+        if (!state.settings.profilePhotos) {
+          state.settings.profilePhotos = { Casal: '', Micael: '', Adria: '' };
+        }
+        state.settings.profilePhotos[prof] = dataUrl;
+        commitAndRender(`Foto de ${prof} atualizada e salva!`);
+        openPhotoLightbox({
+          title: prof === 'Casal' ? 'Foto do Casal' : `Foto de ${prof}`,
+          src: dataUrl,
+          isCircle: true,
+          profile: prof
+        });
+      } catch (err) {
+        showToast('Não foi possível carregar essa imagem.');
+      }
+    });
+  }
+
+  // Controles do modal Lightbox (ampliar / alterar / remover foto)
+  document.getElementById('btnCloseLightbox')?.addEventListener('click', closePhotoLightbox);
+  document.getElementById('photoLightbox')?.addEventListener('click', e => {
+    if (e.target.id === 'photoLightbox') {
+      closePhotoLightbox();
+      return;
+    }
+    const actBtn = e.target.closest('[data-lightbox-action]');
+    if (!actBtn) return;
+    const act = actBtn.dataset.lightboxAction;
+    const prof = actBtn.dataset.profile;
+    if (act === 'close') {
+      closePhotoLightbox();
+    } else if (act === 'upload' && prof) {
+      pendingPhotoProfile = prof;
+      document.getElementById('inputProfilePhoto')?.click();
+    } else if (act === 'remove' && prof) {
+      if (state.settings.profilePhotos) state.settings.profilePhotos[prof] = '';
+      commitAndRender(`Foto de ${prof} removida.`);
+      closePhotoLightbox();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closePhotoLightbox();
+  });
+
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.activeTab = btn.dataset.tab;
@@ -753,6 +863,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai apagar todas as receitas, despesas, cartões, compras futuras e negociações para você começar tudo do zero. Deseja continuar?</p>`,
       () => {
         const currentTheme = state.settings.theme || 'light';
+        const currentPhotos = { ...(state.settings.profilePhotos || { Casal: '', Micael: '', Adria: '' }) };
         state = {
           ...getDefaultState(),
           activeMonth: getDefaultMonthKey(),
@@ -766,7 +877,8 @@ document.addEventListener('DOMContentLoaded', () => {
           futurePurchases: [],
           settings: {
             ...getDefaultState().settings,
-            theme: currentTheme
+            theme: currentTheme,
+            profilePhotos: currentPhotos
           }
         };
         commitAndRender('Painel formatado! Todas as informações foram zeradas.');
