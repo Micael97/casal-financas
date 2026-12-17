@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Finanças do Casal — Micael &amp; Adria</title>
+  <link rel="icon" type="image/png" href="brasao-casal.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -13,7 +14,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-02" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-03" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -24,9 +25,10 @@
         <!-- Marca -->
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shrink-0">
-              <i data-lucide="shield-check" class="w-5 h-5"></i>
-            </div>
+            <button id="btnBrandCrest" type="button" title="Ver brasão ampliado" class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shrink-0 p-1 hover:scale-105 active:scale-95 transition cursor-pointer overflow-hidden">
+              <img src="brasao-casal.png" alt="Brasão Lima &amp; Sousa" class="w-full h-full object-contain drop-shadow-xs" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');" />
+              <i data-lucide="shield-check" class="w-5 h-5 hidden"></i>
+            </button>
             <div>
               <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
                 Finanças do Casal
@@ -46,20 +48,27 @@
 
         <!-- Filtro de Perfil + Filtro de Mês + Tema + Backup -->
         <div class="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
-          <!-- Filtro de Perfil -->
+          <!-- Filtro de Perfil (com foto circular clicável para expandir/alterar) -->
           <div class="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800" role="group" aria-label="Filtro de perfil">
-            <button type="button" data-profile="Casal" class="profile-pill active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5">
-              <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <button type="button" data-profile="Casal" class="profile-pill active pl-1.5 pr-3 py-1 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+              <span data-avatar-trigger="Casal" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto do Casal" class="w-6 h-6 rounded-full bg-white/25 dark:bg-slate-800/80 border border-white/40 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
+                <i data-lucide="users" class="w-3.5 h-3.5"></i>
+              </span>
               <span>Casal</span>
             </button>
-            <button type="button" data-profile="Micael" class="profile-pill px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
-              <i data-lucide="user" class="w-3.5 h-3.5"></i>
+            <button type="button" data-profile="Micael" class="profile-pill pl-1.5 pr-3 py-1 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+              <span data-avatar-trigger="Micael" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto de Micael" class="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
+                <i data-lucide="user" class="w-3.5 h-3.5"></i>
+              </span>
               <span>Micael</span>
             </button>
-            <button type="button" data-profile="Adria" class="profile-pill px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
-              <i data-lucide="user" class="w-3.5 h-3.5"></i>
+            <button type="button" data-profile="Adria" class="profile-pill pl-1.5 pr-3 py-1 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+              <span data-avatar-trigger="Adria" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto de Adria" class="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
+                <i data-lucide="user" class="w-3.5 h-3.5"></i>
+              </span>
               <span>Adria</span>
             </button>
+            <input id="inputProfilePhoto" type="file" accept="image/*" class="hidden" />
           </div>
 
           <!-- Filtro de Mês -->
@@ -579,6 +588,20 @@
     </div>
   </div>
 
+  <!-- Modal Expandir Foto / Avatar -->
+  <div id="photoLightbox" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111827] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-sm w-full p-5 fade-in text-slate-900 dark:text-slate-100 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="lightboxTitle" class="text-base font-bold text-slate-900 dark:text-slate-100">Foto</h3>
+        <button id="btnCloseLightbox" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Fechar foto">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="lightboxImageWrap" class="flex items-center justify-center py-2"></div>
+      <div id="lightboxActions" class="flex items-center justify-center gap-2 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800"></div>
+    </div>
+  </div>
+
   <!-- Notificação Toast -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl border border-emerald-500/40">
     <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i>
@@ -591,11 +614,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-02"></script>
-  <script src="js/data.js?v=2027-02"></script>
-  <script src="js/charts.js?v=2027-02"></script>
-  <script src="js/ui.js?v=2027-02"></script>
-  <script src="js/app.js?v=2027-02"></script>
-  <script src="js/firebase.js?v=2027-02"></script>
+  <script src="js/finance.js?v=2027-03"></script>
+  <script src="js/data.js?v=2027-03"></script>
+  <script src="js/charts.js?v=2027-03"></script>
+  <script src="js/ui.js?v=2027-03"></script>
+  <script src="js/app.js?v=2027-03"></script>
+  <script src="js/firebase.js?v=2027-03"></script>
 </body>
 </html>
