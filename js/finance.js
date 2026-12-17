@@ -130,15 +130,33 @@ function getDebtStatusForMonth(exp, monthKey) {
   };
 }
 
+function isExpenseActiveInMonth(exp, monthKey) {
+  if (!exp) return false;
+  const targetKey = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
+
+  if (Array.isArray(exp.excludedMonths) && exp.excludedMonths.includes(targetKey)) {
+    return false;
+  }
+
+  if (exp.isDebt) {
+    const status = getDebtStatusForMonth(exp, targetKey);
+    if (!status.isActive) return false;
+  } else {
+    const start = (exp.startMonth && /^\d{4}-\d{2}$/.test(String(exp.startMonth))) ? String(exp.startMonth) : MIN_MONTH_KEY;
+    if (targetKey < start) return false;
+    if (exp.endMonth && /^\d{4}-\d{2}$/.test(String(exp.endMonth)) && targetKey > String(exp.endMonth)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function getExpenseAmountForMonth(exp, monthKey) {
   if (!exp) return 0;
   const targetKey = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
 
-  // Se for dívida parcelada, encerra automaticamente após o número de parcelas restantes
-  if (exp.isDebt) {
-    const status = getDebtStatusForMonth(exp, targetKey);
-    if (!status.isActive) return 0;
-  }
+  if (!isExpenseActiveInMonth(exp, targetKey)) return 0;
 
   if (exp.monthlyAmounts && Object.prototype.hasOwnProperty.call(exp.monthlyAmounts, targetKey)) {
     const v = Number(exp.monthlyAmounts[targetKey]);
@@ -205,6 +223,9 @@ function computeExpenseInterestIof(exp, monthKey) {
   if (!exp || !exp.isDebt) {
     return { monthlyInterestIof: 0, totalRemaining: 0, totalIof: 0, totalInterest: 0 };
   }
+  if (!isExpenseActiveInMonth(exp, monthKey || MIN_MONTH_KEY)) {
+    return { monthlyInterestIof: 0, totalRemaining: 0, totalIof: 0, totalInterest: 0 };
+  }
   const status = getDebtStatusForMonth(exp, monthKey || MIN_MONTH_KEY);
   if (!status.isActive || status.remainingAtMonth <= 0) {
     return { monthlyInterestIof: 0, totalRemaining: 0, totalIof: 0, totalInterest: 0 };
@@ -238,13 +259,12 @@ function computeSnapshot(appState, overrideMonthKey) {
   const overLimitItems = [];
 
   expenses.forEach(exp => {
+    if (!isExpenseActiveInMonth(exp, monthKey)) return;
+
     if (exp.isDebt) {
-      const debtStatus = getDebtStatusForMonth(exp, monthKey);
-      if (debtStatus.isActive) {
-        const monthVal = getExpenseAmountForMonth(exp, monthKey);
-        debtMonthlyTotal += monthVal;
-        monthlyInterestIof += computeExpenseInterestIof(exp, monthKey).monthlyInterestIof;
-      }
+      const monthVal = getExpenseAmountForMonth(exp, monthKey);
+      debtMonthlyTotal += monthVal;
+      monthlyInterestIof += computeExpenseInterestIof(exp, monthKey).monthlyInterestIof;
       return;
     }
 
@@ -317,6 +337,7 @@ function compute12MonthProjection(appState) {
 
     let outflow = 0;
     expenses.forEach(exp => {
+      if (!isExpenseActiveInMonth(exp, monthKey)) return;
       const monthVal = getExpenseAmountForMonth(exp, monthKey);
       if (exp.isDebt) {
         outflow += monthVal;
