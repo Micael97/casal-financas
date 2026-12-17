@@ -89,10 +89,10 @@ function getDefaultState() {
       }
     ],
     futurePurchases: [
-      { id: 'pur-1', name: 'Máquina de Lavar 12kg', owner: 'Casal', priority: 'Alta', price: 2200, saved: 400 },
-      { id: 'pur-2', name: 'Curso de Especialização', owner: 'Adria', priority: 'Alta', price: 1200, saved: 350 },
-      { id: 'pur-3', name: 'Notebook para Trabalho', owner: 'Micael', priority: 'Média', price: 3500, saved: 300 },
-      { id: 'pur-4', name: 'Viagem de Fim de Ano', owner: 'Casal', priority: 'Baixa', price: 3000, saved: 250 }
+      { id: 'pur-1', name: 'Máquina de Lavar 12kg', owner: 'Casal', priority: 'Alta', price: 2200, saved: 400, purchased: false, purchasedAt: null },
+      { id: 'pur-2', name: 'Curso de Especialização', owner: 'Adria', priority: 'Alta', price: 1200, saved: 350, purchased: false, purchasedAt: null },
+      { id: 'pur-3', name: 'Notebook para Trabalho', owner: 'Micael', priority: 'Média', price: 3500, saved: 300, purchased: false, purchasedAt: null },
+      { id: 'pur-4', name: 'Viagem de Fim de Ano', owner: 'Casal', priority: 'Baixa', price: 3000, saved: 250, purchased: false, purchasedAt: null }
     ]
   };
 }
@@ -124,7 +124,15 @@ function normalizeState(parsed) {
   const cards = Array.isArray(parsed.cards) ? parsed.cards : getDefaultCards();
   const incomes = Array.isArray(parsed.incomes) ? parsed.incomes : def.incomes;
   const negotiations = Array.isArray(parsed.negotiations) ? parsed.negotiations : def.negotiations;
-  const futurePurchases = Array.isArray(parsed.futurePurchases) ? parsed.futurePurchases : def.futurePurchases;
+  const futurePurchases = Array.isArray(parsed.futurePurchases)
+    ? parsed.futurePurchases.map(p => ({
+        purchased: false,
+        purchasedAt: null,
+        ...p,
+        purchased: Boolean(p && p.purchased),
+        purchasedAt: (p && p.purchased && p.purchasedAt) ? String(p.purchasedAt) : null
+      }))
+    : def.futurePurchases;
   const expenses = Array.isArray(parsed.expenses)
     ? parsed.expenses.map(e => ({
         paymentMethod: 'Pix',
