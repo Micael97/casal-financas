@@ -4,6 +4,8 @@
 
 let projectionChartInstance = null;
 let breakdownChartInstance = null;
+let mesMonthlyTrendChartInstance = null;
+let mesCardsTrendChartInstance = null;
 
 function formatChartValue(value, compact) {
   const num = Number(value) || 0;
@@ -247,5 +249,297 @@ function renderCharts(snap, projRows) {
         </div>
       `).join('');
     }
+  }
+}
+
+const mesLineValueLabelsPlugin = {
+  id: 'mesLineValueLabels',
+  afterDatasetsDraw(chart) {
+    const { ctx, chartArea, width } = chart;
+    if (!chartArea) return;
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const compact = width < 520;
+    const placed = [];
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = compact ? '700 9px Inter, sans-serif' : '700 10px Inter, sans-serif';
+
+    chart.data.datasets.forEach((ds, dsIdx) => {
+      if (ds.showValueLabels === false) return;
+      const meta = chart.getDatasetMeta(dsIdx);
+      if (!meta || meta.hidden) return;
+
+      const labelColor = ds.valueLabelColor || ds.borderColor || (isDark ? '#e2e8f0' : '#0f172a');
+      ctx.fillStyle = labelColor;
+
+      meta.data.forEach((pt, idx) => {
+        const val = Number(ds.data[idx]) || 0;
+        if (val <= 0) return;
+
+        const text = formatChartValue(val, compact);
+        let y = pt.y - 9;
+
+        // Evita sobreposição vertical quando duas linhas ficam próximas no mesmo mês
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const clash = placed.some(p => Math.abs(p.x - pt.x) < 28 && Math.abs(p.y - y) < 12);
+          if (!clash) break;
+          y = attempt === 0 ? pt.y + 14 : y - 12;
+        }
+
+        y = Math.min(chartArea.bottom - 4, Math.max(chartArea.top + 10, y));
+        const x = Math.min(chartArea.right - 12, Math.max(chartArea.left + 12, pt.x));
+        placed.push({ x, y });
+        ctx.fillText(text, x, y);
+      });
+    });
+
+    ctx.restore();
+  }
+};
+
+function resolveCardLineColor(card, idx, isDark) {
+  const fallbackPalette = isDark
+    ? ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#2dd4bf']
+    : ['#0284c7', '#7c3aed', '#059669', '#d97706', '#e11d48', '#0d9488'];
+
+  const theme = typeof resolveCardTheme === 'function' ? resolveCardTheme(card) : null;
+  if (!theme || !theme.dotColor) return fallbackPalette[idx % fallbackPalette.length];
+
+  const dot = String(theme.dotColor).toLowerCase();
+  // Cartões muito escuros (Mercado Pago, C6, XP, etc.) ganham cor de alto contraste no modo escuro
+  if (isDark && ['#111827', '#18181b', '#1e293b', '#0f172a', '#24272c', '#334155', '#475569'].includes(dot)) {
+    return '#cbd5e1';
+  }
+  if (!isDark && ['#facc15', '#eab308'].includes(dot)) {
+    return '#ca8a04';
+  }
+  return theme.dotColor;
+}
+
+function renderMesCharts(appState) {
+  if (typeof Chart === 'undefined') return;
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const tickColor = isDark ? '#94a3b8' : '#64748b';
+  const legendColor = isDark ? '#cbd5e1' : '#334155';
+  const gridColor = isDark ? 'rgba(51, 65, 85, 0.5)' : '#f1f5f9';
+  const tooltipBg = isDark ? '#0f172a' : '#ffffff';
+  const tooltipBorder = isDark ? '#334155' : '#e2e8f0';
+  const tooltipTitle = isDark ? '#f8fafc' : '#0f172a';
+  const tooltipBody = isDark ? '#e2e8f0' : '#334155';
+
+  const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
+  const monthKeys = getAvailableMonthKeys();
+  const labels = monthKeys.map(mk => formatMonthLabel(mk, false));
+  const { cards } = getFilteredData(appState);
+
+  const monthlyOutflows = [];
+  const monthlyIncomes = [];
+  const monthlyCardsTotals = [];
+
+  monthKeys.forEach(mk => {
+    const snap = computeSnapshot(appState, mk);
+    monthlyOutflows.push(Number(snap.totalOutflow.toFixed(2)));
+    monthlyIncomes.push(Number(snap.totalIncome.toFixed(2)));
+    const cardsSum = cards.reduce((sum, c) => sum + computeCardUsage(c, appState.expenses, mk).monthlyCommitted, 0);
+    monthlyCardsTotals.push(Number(cardsSum.toFixed(2)));
+  });
+
+  const pointRadii = monthKeys.map(mk => (mk === activeKey ? 5.5 : 3));
+
+  // 1. Gráfico de Linha: Evolução Mensal (Saídas, Faturas e Receitas)
+  const ctxMonthly = document.getElementById('mesMonthlyTrendChart');
+  if (ctxMonthly) {
+    if (mesMonthlyTrendChartInstance) mesMonthlyTrendChartInstance.destroy();
+    mesMonthlyTrendChartInstance = new Chart(ctxMonthly, {
+      type: 'line',
+      plugins: [mesLineValueLabelsPlugin],
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Saídas Totais (R$)',
+            data: monthlyOutflows,
+            borderColor: isDark ? '#fb7185' : '#e11d48',
+            backgroundColor: isDark ? 'rgba(251, 113, 133, 0.14)' : 'rgba(225, 29, 72, 0.10)',
+            valueLabelColor: isDark ? '#fda4af' : '#be123c',
+            borderWidth: 2.5,
+            pointRadius: pointRadii,
+            pointHoverRadius: 6,
+            pointBackgroundColor: isDark ? '#fb7185' : '#e11d48',
+            tension: 0.32,
+            fill: true
+          },
+          {
+            label: 'Faturas Cartões (R$)',
+            data: monthlyCardsTotals,
+            borderColor: isDark ? '#a78bfa' : '#7c3aed',
+            backgroundColor: isDark ? 'rgba(167, 139, 250, 0.10)' : 'rgba(124, 58, 237, 0.08)',
+            valueLabelColor: isDark ? '#c4b5fd' : '#6d28d9',
+            borderWidth: 2.2,
+            pointRadius: pointRadii,
+            pointHoverRadius: 6,
+            pointBackgroundColor: isDark ? '#a78bfa' : '#7c3aed',
+            tension: 0.32,
+            fill: false
+          },
+          {
+            label: 'Receitas (R$)',
+            data: monthlyIncomes,
+            borderColor: isDark ? '#34d399' : '#059669',
+            borderDash: [5, 4],
+            borderWidth: 2,
+            pointRadius: monthKeys.map(mk => (mk === activeKey ? 4.5 : 2.5)),
+            pointHoverRadius: 5,
+            pointBackgroundColor: isDark ? '#34d399' : '#059669',
+            tension: 0.32,
+            fill: false,
+            showValueLabels: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: {
+          padding: { top: 22, right: 10, left: 4, bottom: 0 }
+        },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              color: legendColor,
+              usePointStyle: true,
+              boxWidth: 8,
+              font: { family: 'Inter', size: 11 }
+            }
+          },
+          tooltip: {
+            backgroundColor: tooltipBg,
+            borderColor: tooltipBorder,
+            borderWidth: 1,
+            titleColor: tooltipTitle,
+            bodyColor: tooltipBody,
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: { color: gridColor },
+            ticks: {
+              color: tickColor,
+              font: { family: 'Inter', size: 11 },
+              callback: v => 'R$ ' + Number(v).toLocaleString('pt-BR')
+            }
+          },
+          x: {
+            grid: { display: false },
+            ticks: {
+              color: tickColor,
+              font: { family: 'Inter', size: 11 }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // 2. Gráfico de Linha: Faturas por Cartão (Mês a Mês)
+  const ctxCards = document.getElementById('mesCardsTrendChart');
+  if (ctxCards) {
+    if (mesCardsTrendChartInstance) mesCardsTrendChartInstance.destroy();
+
+    const cardDatasets = cards.length > 0
+      ? cards.map((card, idx) => {
+          const lineColor = resolveCardLineColor(card, idx, isDark);
+          const data = monthKeys.map(mk =>
+            Number(computeCardUsage(card, appState.expenses, mk).monthlyCommitted.toFixed(2))
+          );
+          return {
+            label: card.name,
+            data,
+            borderColor: lineColor,
+            backgroundColor: lineColor,
+            valueLabelColor: lineColor,
+            borderWidth: 2.3,
+            pointRadius: pointRadii,
+            pointHoverRadius: 6,
+            pointBackgroundColor: lineColor,
+            tension: 0.32,
+            fill: false
+          };
+        })
+      : [{
+          label: 'Sem cartões cadastrados',
+          data: monthKeys.map(() => 0),
+          borderColor: isDark ? '#475569' : '#cbd5e1',
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.3,
+          fill: false,
+          showValueLabels: false
+        }];
+
+    mesCardsTrendChartInstance = new Chart(ctxCards, {
+      type: 'line',
+      plugins: [mesLineValueLabelsPlugin],
+      data: {
+        labels,
+        datasets: cardDatasets
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: {
+          padding: { top: 22, right: 10, left: 4, bottom: 0 }
+        },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              color: legendColor,
+              usePointStyle: true,
+              boxWidth: 8,
+              font: { family: 'Inter', size: 11 }
+            }
+          },
+          tooltip: {
+            backgroundColor: tooltipBg,
+            borderColor: tooltipBorder,
+            borderWidth: 1,
+            titleColor: tooltipTitle,
+            bodyColor: tooltipBody,
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: { color: gridColor },
+            ticks: {
+              color: tickColor,
+              font: { family: 'Inter', size: 11 },
+              callback: v => 'R$ ' + Number(v).toLocaleString('pt-BR')
+            }
+          },
+          x: {
+            grid: { display: false },
+            ticks: {
+              color: tickColor,
+              font: { family: 'Inter', size: 11 }
+            }
+          }
+        }
+      }
+    });
   }
 }
