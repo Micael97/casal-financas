@@ -16,6 +16,17 @@ const MONTH_FULL_NAMES = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
 ];
 
+const INCOME_CATEGORIES = [
+  { value: 'Salário', label: 'Salário' },
+  { value: 'Benefício', label: 'Benefício (VA / VR / Caju)' },
+  { value: 'Renda Extra', label: 'Renda Extra' },
+  { value: 'Freelance', label: 'Freelance / Serviço' },
+  { value: '13º / Férias', label: '13º Salário / Férias / Bônus' },
+  { value: 'Comissão', label: 'Comissão / Hora Extra' },
+  { value: 'Rendimentos', label: 'Rendimentos / Investimentos' },
+  { value: 'Outros', label: 'Outros' }
+];
+
 function formatBRL(value) {
   const num = Number.isFinite(value) ? value : 0;
   return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -88,6 +99,30 @@ function getAvailableMonthKeys() {
     keys.push(`2027-${String(m).padStart(2, '0')}`);
   }
   return keys;
+}
+
+function isIncomeActiveInMonth(inc, monthKey) {
+  if (!inc) return false;
+  const targetKey = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
+  if (!Array.isArray(inc.months)) return true;
+  if (inc.months.length === 0) return false;
+  if (inc.months.length >= 12) return true;
+  return inc.months.includes(targetKey);
+}
+
+function getIncomeAmountForMonth(inc, monthKey) {
+  if (!inc || !isIncomeActiveInMonth(inc, monthKey)) return 0;
+  return Math.max(0, Number(inc.amount) || 0);
+}
+
+function formatIncomeMonthsSummary(months) {
+  if (!Array.isArray(months) || months.length >= 12) return 'Todos os meses';
+  if (months.length === 0) return 'Nenhum mês';
+  const sorted = [...months].sort();
+  if (sorted.length <= 3) {
+    return sorted.map(mk => formatMonthLabel(mk, false)).join(', ');
+  }
+  return `${sorted.length} meses (${formatMonthLabel(sorted[0], false)} – ${formatMonthLabel(sorted[sorted.length - 1], false)})`;
 }
 
 function getDebtStatusForMonth(exp, monthKey) {
@@ -244,7 +279,7 @@ function computeExpenseInterestIof(exp, monthKey) {
 function computeSnapshot(appState, overrideMonthKey) {
   const monthKey = clampMonthKey(overrideMonthKey || appState.activeMonth || getDefaultMonthKey());
   const { incomes, expenses, negotiations } = getFilteredData(appState);
-  const totalIncome = incomes.reduce((acc, i) => acc + i.amount, 0);
+  const totalIncome = incomes.reduce((acc, i) => acc + getIncomeAmountForMonth(i, monthKey), 0);
 
   let fixedTotal = 0;
   let variableTotal = 0;
@@ -312,7 +347,6 @@ function computeSnapshot(appState, overrideMonthKey) {
 
 function compute12MonthProjection(appState) {
   const { incomes, expenses, negotiations } = getFilteredData(appState);
-  const totalIncome = incomes.reduce((acc, i) => acc + i.amount, 0);
   const goal = appState.activeProfile === 'Casal'
     ? appState.settings.investmentGoal
     : Math.round(appState.settings.investmentGoal / 2);
@@ -325,6 +359,7 @@ function compute12MonthProjection(appState) {
   for (let m = 0; m < 12; m++) {
     const monthKey = shiftMonthKeyRaw(startKey, m);
     const label = formatMonthLabel(monthKey, false);
+    const monthIncome = incomes.reduce((acc, i) => acc + getIncomeAmountForMonth(i, monthKey), 0);
 
     let outflow = 0;
     expenses.forEach(exp => {
@@ -339,7 +374,7 @@ function compute12MonthProjection(appState) {
       }
     });
 
-    const balance = totalIncome - outflow;
+    const balance = monthIncome - outflow;
     let monthlyContribution = 0;
     if (balance >= goal) {
       monthlyContribution = goal;
@@ -353,7 +388,7 @@ function compute12MonthProjection(appState) {
     rows.push({
       monthKey,
       label,
-      income: totalIncome,
+      income: monthIncome,
       outflow,
       balance,
       monthlyContribution,
