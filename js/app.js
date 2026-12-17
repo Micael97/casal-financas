@@ -379,6 +379,7 @@ function openExpenseModal(existing = null) {
     });
   }
 }
+
 function openDeleteExpenseModal(expense) {
   const activeKey = state.activeMonth || getDefaultMonthKey();
   const activeLabel = formatMonthLabel(activeKey, false);
@@ -551,15 +552,24 @@ function openPurchaseModal(existing = null) {
           <input name="saved" type="text" inputmode="decimal" value="${existing?.saved ?? 0}" class="${INPUT_CLS}" />
         </div>
       </div>
+      ${existing ? `
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          <input name="purchased" type="checkbox" ${existing.purchased ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 rounded" />
+          <span>Compra já realizada</span>
+        </label>
+      ` : ''}
     `,
     fd => {
+      const isPurchased = existing ? fd.get('purchased') === 'on' : false;
       const item = {
         id: existing ? existing.id : 'pur-' + Date.now(),
         name: String(fd.get('name')).trim(),
         owner: fd.get('owner'),
         priority: fd.get('priority'),
         price: Math.max(1, parseMoney(fd.get('price')) || 1),
-        saved: Math.max(0, parseMoney(fd.get('saved')))
+        saved: Math.max(0, parseMoney(fd.get('saved'))),
+        purchased: isPurchased,
+        purchasedAt: isPurchased ? (existing?.purchasedAt || new Date().toLocaleDateString('pt-BR')) : null
       };
       if (existing) {
         state.futurePurchases = state.futurePurchases.map(p => p.id === existing.id ? item : p);
@@ -878,6 +888,18 @@ document.addEventListener('DOMContentLoaded', () => {
         x.id === id ? { ...x, saved: Math.min(x.price, x.saved + 100) } : x
       );
       commitAndRender('+ R$ 100,00 guardado na meta!');
+    } else if (action === 'toggle-purchase-done') {
+      let markedDone = false;
+      state.futurePurchases = state.futurePurchases.map(x => {
+        if (x.id !== id) return x;
+        markedDone = !x.purchased;
+        return {
+          ...x,
+          purchased: markedDone,
+          purchasedAt: markedDone ? new Date().toLocaleDateString('pt-BR') : null
+        };
+      });
+      commitAndRender(markedDone ? 'Compra marcada como realizada! Parabéns!' : 'Compra movida de volta para pendentes.');
     } else if (action === 'edit-negotiation') {
       const item = state.negotiations.find(x => x.id === id);
       if (item) openNegotiationModal(item);
