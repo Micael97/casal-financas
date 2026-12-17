@@ -644,6 +644,107 @@ function renderMetaTab(appState) {
   }
 }
 
+function renderBankLogoSvg(theme, fallbackName) {
+  const id = theme && theme.id;
+  if (id === 'nubank') {
+    return `
+      <svg viewBox="0 0 64 30" class="h-6 w-auto text-white shrink-0" fill="none" aria-label="Nubank">
+        <path d="M5 26V13.5C5 8.5 8.6 5 13.5 5C18.4 5 22 8.5 22 13.5V26" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/>
+        <path d="M34 5V17.5C34 22.5 37.6 26 42.5 26C47.4 26 51 22.5 51 17.5V5" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/>
+      </svg>
+    `;
+  }
+  if (id === 'neon') {
+    return `
+      <svg viewBox="0 0 118 28" class="h-5 w-auto text-white shrink-0" fill="none" aria-label="Neon">
+        <path d="M5 23V14.5C5 9.2 9.1 5.5 14.2 5.5C19.3 5.5 23.4 9.2 23.4 14.5V23" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/>
+        <path d="M47 18.8C45.3 21.4 42.4 23 39 23C33.7 23 29.8 19.2 29.8 14.2C29.8 9.2 33.7 5.5 38.9 5.5C44.1 5.5 47.6 9 47.6 13.8H35.5" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="64.5" cy="14.2" r="8.8" stroke="currentColor" stroke-width="4.6"/>
+        <path d="M81 23V14.5C81 9.2 85.1 5.5 90.2 5.5C95.3 5.5 99.4 9.2 99.4 14.5V23" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/>
+      </svg>
+    `;
+  }
+  if (id === 'sicredi') {
+    return `
+      <span class="inline-flex items-center gap-1.5 text-white shrink-0">
+        <svg viewBox="0 0 28 28" class="w-5 h-5 shrink-0" fill="currentColor" aria-hidden="true">
+          <path d="M14 2.5C16.2 2.5 18 4.4 17.2 7.2L15.4 12.2L13.1 11.4L14 2.5Z"/>
+          <path d="M22.2 6C23.8 7.6 23.6 10.2 21.1 11.5L16.3 13.8L15.2 11.7L22.2 6Z"/>
+          <path d="M25.5 14C25.5 16.2 23.6 18 20.8 17.2L15.8 15.4L16.6 13.1L25.5 14Z"/>
+          <path d="M22 22.2C20.4 23.8 17.8 23.6 16.5 21.1L14.2 16.3L16.3 15.2L22 22.2Z"/>
+          <path d="M14 25.5C11.8 25.5 10 23.6 10.8 20.8L12.6 15.8L14.9 16.6L14 25.5Z"/>
+          <path d="M5.8 22C4.2 20.4 4.4 17.8 6.9 16.5L11.7 14.2L12.8 16.3L5.8 22Z"/>
+          <path d="M2.5 14C2.5 11.8 4.4 10 7.2 10.8L12.2 12.6L11.4 14.9L2.5 14Z"/>
+          <path d="M6 5.8C7.6 4.2 10.2 4.4 11.5 6.9L13.8 11.7L11.7 12.8L6 5.8Z"/>
+        </svg>
+        <span class="text-lg font-extrabold tracking-tight leading-none">Sicredi</span>
+      </span>
+    `;
+  }
+  if (id === 'mercadopago') {
+    return `
+      <span class="inline-flex flex-col leading-[0.95] text-slate-200 font-extrabold tracking-tight text-sm shrink-0">
+        <span>mercado</span>
+        <span>pago</span>
+      </span>
+    `;
+  }
+  const label = (theme && theme.mark) || fallbackName || 'Cartão';
+  const cls = (theme && theme.markClass) || 'text-base font-extrabold leading-none';
+  return `<span class="${cls}">${escapeHtml(label)}</span>`;
+}
+
+function renderCardNetworkBadge(network, isLight) {
+  if (network === 'visa') {
+    return `<span class="text-sm font-black italic tracking-wider leading-none ${isLight ? 'text-slate-900' : 'text-white/95'}">VISA</span>`;
+  }
+  return `
+    <span class="inline-flex items-center -space-x-2 shrink-0" aria-hidden="true">
+      <span class="w-5 h-5 rounded-full bg-[#EB001B]"></span>
+      <span class="w-5 h-5 rounded-full bg-[#F79E1B]/95"></span>
+    </span>
+  `;
+}
+
+function renderContactlessSvg(isLight) {
+  return `
+    <svg viewBox="0 0 24 24" class="w-4 h-4 ${isLight ? 'text-slate-900/75' : 'text-white/85'} shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+      <path d="M8.5 9.5a4 4 0 0 1 0 5"/>
+      <path d="M12 7a7.5 7.5 0 0 1 0 10"/>
+      <path d="M15.5 4.5a11 11 0 0 1 0 15"/>
+    </svg>
+  `;
+}
+
+function renderCardWatermark(theme) {
+  if (!theme) return '';
+  if (theme.id === 'mercadopago') {
+    return `
+      <div class="bank-card-watermark flex items-center justify-center">
+        <svg viewBox="0 0 140 90" class="w-40 h-auto opacity-[0.09] text-white" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true">
+          <ellipse cx="70" cy="45" rx="58" ry="34"/>
+          <path d="M26 48c12-10 26-14 44-4 14 8 28 4 44-8" stroke-linecap="round"/>
+          <path d="M46 56c10 7 24 9 38 1" stroke-linecap="round"/>
+        </svg>
+      </div>
+    `;
+  }
+  if (theme.id === 'sicredi') {
+    return `
+      <div class="bank-card-watermark flex items-center justify-center">
+        <svg viewBox="0 0 100 100" class="w-44 h-44 -ml-10 opacity-[0.08] text-black" fill="currentColor" aria-hidden="true">
+          <circle cx="50" cy="22" r="14"/>
+          <circle cx="76" cy="40" r="14"/>
+          <circle cx="66" cy="72" r="14"/>
+          <circle cx="34" cy="72" r="14"/>
+          <circle cx="24" cy="40" r="14"/>
+        </svg>
+      </div>
+    `;
+  }
+  return '';
+}
+
 function renderDespesasTab(appState) {
   const activeKey = appState.activeMonth || getDefaultMonthKey();
   const nextKey = shiftMonthKey(activeKey, 1);
@@ -665,6 +766,7 @@ function renderDespesasTab(appState) {
       const u = computeCardUsage(card, appState.expenses, activeKey);
       const theme = typeof resolveCardTheme === 'function' ? resolveCardTheme(card) : {
         id: 'padrao', label: 'Cartão', mark: '', markClass: 'text-base font-extrabold', tier: 'crédito',
+        network: 'mastercard', hasChip: true, hasContactless: true,
         dotColor: '#475569', gradient: 'linear-gradient(135deg, #334155 0%, #1e293b 58%, #0f172a 100%)', isLight: false
       };
       const isLight = Boolean(theme.isLight);
@@ -674,11 +776,11 @@ function renderDespesasTab(appState) {
         ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
         : 'bg-white/15 border-white/25 text-white';
       const tileCls = isLight
-        ? 'bg-white/55 border-slate-900/10'
+        ? 'bg-white/60 border-slate-900/10'
         : 'bg-black/25 border-white/15';
       const actionBtnCls = isLight
         ? 'text-slate-800/80 hover:text-slate-950 hover:bg-slate-900/10'
-        : 'text-white/80 hover:text-white hover:bg-white/15';
+        : 'text-white/85 hover:text-white hover:bg-white/15';
       const trackCls = isLight ? 'bg-slate-900/15' : 'bg-black/30';
       const barCls = u.isOverBank
         ? 'bg-rose-400'
@@ -693,59 +795,64 @@ function renderDespesasTab(appState) {
         : u.isOverSafe
         ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-white dark:ring-offset-slate-950'
         : 'border border-black/10 dark:border-white/10';
-      const displayMark = theme.mark || card.name;
-      const showCardNameSeparately = theme.mark && card.name.trim().toLowerCase() !== theme.mark.trim().toLowerCase() && card.name.trim().toLowerCase() !== theme.label.trim().toLowerCase();
+      const showCardNameSeparately = theme.mark
+        && card.name.trim().toLowerCase() !== theme.mark.trim().toLowerCase()
+        && card.name.trim().toLowerCase() !== theme.label.trim().toLowerCase();
 
       return `
-        <div class="bank-card ${isLight ? 'bank-card-light' : ''} ${borderAlertCls} ${textMain} p-4 flex flex-col justify-between gap-3" style="background: ${theme.gradient};">
-          <div class="relative z-10">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="${theme.markClass}">${escapeHtml(displayMark)}</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border backdrop-blur-sm ${pillCls}">${escapeHtml(card.owner)}</span>
-                </div>
-                ${showCardNameSeparately ? `<p class="text-xs font-bold mt-1 truncate ${textMain}">${escapeHtml(card.name)}</p>` : ''}
-                <p class="text-[11px] ${textSub} mt-1">
-                  Limite: <strong class="${textMain}">${formatBRL(card.bankLimit)}</strong>
-                  ${card.closingDay ? ` &bull; Fecha dia ${card.closingDay}` : ''}
-                </p>
+        <div class="bank-card ${isLight ? 'bank-card-light' : ''} ${borderAlertCls} ${textMain} p-4 sm:p-5 flex flex-col justify-between gap-3.5" style="background: ${theme.gradient};">
+          ${renderCardWatermark(theme)}
+          <div class="relative z-10 space-y-3">
+            <!-- Topo do Cartão: Logo do Banco + Perfil + Ações -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                ${renderBankLogoSvg(theme, card.name)}
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border backdrop-blur-sm shrink-0 ${pillCls}">${escapeHtml(card.owner)}</span>
               </div>
-              <div class="flex flex-col items-end gap-1.5 shrink-0">
-                <div class="flex items-center gap-1">
-                  <button type="button" data-action="edit-card" data-id="${card.id}" class="p-1 rounded-lg transition-colors ${actionBtnCls}" title="Editar cartão">
-                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button type="button" data-action="delete-card" data-id="${card.id}" class="p-1 rounded-lg transition-colors ${actionBtnCls}" title="Excluir cartão">
-                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  </button>
-                </div>
-                <div class="flex items-center gap-1.5 opacity-90">
-                  <span class="text-[10px] font-semibold tracking-wide lowercase ${textSub}">${escapeHtml(theme.tier || 'crédito')}</span>
-                  <div class="bank-card-chip" aria-hidden="true"></div>
-                </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="edit-card" data-id="${card.id}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${actionBtnCls}" title="Editar cartão">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="delete-card" data-id="${card.id}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${actionBtnCls}" title="Excluir cartão">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5 mt-3.5 text-xs">
-              <div class="rounded-lg p-2 border backdrop-blur-sm ${tileCls}">
-                <span class="${textSub} block text-[10px]">Fatura ${escapeHtml(activeLabel)}</span>
-                <strong class="${textMain} text-xs">${formatBRL(u.monthlyCommitted)}</strong>
+            <!-- Chip / Aproximação + Categoria / Bandeira -->
+            <div class="flex items-center justify-between gap-2 min-h-[24px]">
+              <div class="flex items-center gap-2 min-w-0">
+                ${theme.hasChip ? `<div class="bank-card-chip" aria-hidden="true"></div>` : ''}
+                ${theme.hasContactless ? renderContactlessSvg(isLight) : ''}
+                ${showCardNameSeparately ? `<span class="text-xs font-bold truncate ${textMain}">${escapeHtml(card.name)}</span>` : ''}
               </div>
-              <div class="rounded-lg p-2 border backdrop-blur-sm ${tileCls}">
-                <span class="${textSub} block text-[10px]">Próx. ${escapeHtml(nextLabel)}</span>
-                <strong class="${textMain} text-xs">${formatBRL(u.nextMonthCommitted)}</strong>
-              </div>
-              <div class="rounded-lg p-2 border backdrop-blur-sm ${tileCls}">
-                <span class="${textSub} block text-[10px]">Limite livre</span>
-                <strong class="${freeValCls} text-xs">${formatBRL(u.remainingBankLimit)}</strong>
+              <div class="flex items-center gap-2 shrink-0">
+                ${theme.tier ? `<span class="text-[11px] font-semibold tracking-wide lowercase ${textSub}">${escapeHtml(theme.tier)}</span>` : ''}
+                ${renderCardNetworkBadge(theme.network, isLight)}
               </div>
             </div>
 
-            <div class="mt-3">
-              <div class="flex justify-between text-[11px] mb-1">
-                <span class="${textSub}">Uso do limite (${u.linkedCount} lanç.)</span>
-                <span class="${u.isOverBank ? (isLight ? 'text-rose-700 font-extrabold' : 'text-rose-200 font-extrabold') : `${textMain} font-bold`}">${u.bankLimitPct.toFixed(0)}%</span>
+            <!-- Métricas proporcionais -->
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div class="rounded-xl px-2.5 py-2 border backdrop-blur-sm ${tileCls}">
+                <span class="${textSub} block text-[10px] truncate">Fatura ${escapeHtml(activeLabel)}</span>
+                <strong class="${textMain} text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.monthlyCommitted)}</strong>
+              </div>
+              <div class="rounded-xl px-2.5 py-2 border backdrop-blur-sm ${tileCls}">
+                <span class="${textSub} block text-[10px] truncate">Próx. ${escapeHtml(nextLabel)}</span>
+                <strong class="${textMain} text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.nextMonthCommitted)}</strong>
+              </div>
+              <div class="rounded-xl px-2.5 py-2 border backdrop-blur-sm ${tileCls}">
+                <span class="${textSub} block text-[10px] truncate">Limite livre</span>
+                <strong class="${freeValCls} text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.remainingBankLimit)}</strong>
+              </div>
+            </div>
+
+            <!-- Barra de Uso do Limite -->
+            <div>
+              <div class="flex items-center justify-between gap-2 text-[11px] mb-1">
+                <span class="${textSub} truncate">Limite <strong class="${textMain}">${formatBRL(card.bankLimit)}</strong>${card.closingDay ? ` &bull; Fecha dia ${card.closingDay}` : ''}</span>
+                <span class="${u.isOverBank ? (isLight ? 'text-rose-700 font-extrabold' : 'text-rose-200 font-extrabold') : `${textMain} font-bold`} shrink-0">${u.bankLimitPct.toFixed(0)}%</span>
               </div>
               <div class="w-full h-1.5 ${trackCls} rounded-full overflow-hidden">
                 <div class="h-1.5 rounded-full transition-all duration-300 ${barCls}" style="width: ${u.bankLimitPct}%"></div>
@@ -753,18 +860,15 @@ function renderDespesasTab(appState) {
             </div>
           </div>
 
-          <div class="relative z-10 pt-2 border-t ${isLight ? 'border-slate-900/15' : 'border-white/20'} flex items-center justify-between gap-2 text-[11px]">
+          <div class="relative z-10 pt-2.5 border-t ${isLight ? 'border-slate-900/15' : 'border-white/20'} flex items-center justify-between gap-2 text-[11px]">
             ${card.safeLimit > 0 ? `
-              <span class="${textSub}">Teto seguro: <strong class="${textMain}">${formatBRL(card.safeLimit)}/mês</strong></span>
-              <span class="font-bold px-2 py-0.5 rounded-full ${u.isOverSafe ? 'bg-amber-400 text-slate-950' : (isLight ? 'bg-slate-900/10 text-slate-900' : 'bg-white/20 text-white')}">
+              <span class="${textSub} truncate">Teto seguro: <strong class="${textMain}">${formatBRL(card.safeLimit)}/mês</strong></span>
+              <span class="font-bold px-2 py-0.5 rounded-full shrink-0 ${u.isOverSafe ? 'bg-amber-400 text-slate-950' : (isLight ? 'bg-slate-900/10 text-slate-900' : 'bg-white/20 text-white')}">
                 ${u.isOverSafe ? `Passou ${formatBRL(Math.abs(u.remainingSafeLimit))}` : `Folga ${formatBRL(u.remainingSafeLimit)}`}
               </span>
             ` : `
-              <span class="${textSub}">${escapeHtml(theme.label)}</span>
-              <span class="inline-flex items-center -space-x-1.5" aria-hidden="true">
-                <span class="w-4 h-4 rounded-full bg-[#EB001B]/90"></span>
-                <span class="w-4 h-4 rounded-full bg-[#F79E1B]/90"></span>
-              </span>
+              <span class="${textSub}">${u.linkedCount} lançamento${u.linkedCount === 1 ? '' : 's'} em ${escapeHtml(activeLabel)}</span>
+              <span class="font-semibold ${textSub}">${escapeHtml(theme.label)}</span>
             `}
           </div>
         </div>
@@ -775,12 +879,36 @@ function renderDespesasTab(appState) {
   // 3. Despesas & Dívidas Mensais
   const catFilter = appState.expenseCategoryFilter;
   const payFilter = appState.expensePaymentFilter || 'all';
+  const rawSearch = (appState.expenseSearch || '').trim();
+  const normSearch = rawSearch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  const searchInput = document.getElementById('expenseSearchInput');
+  if (searchInput && document.activeElement !== searchInput) {
+    searchInput.value = rawSearch;
+  }
+  const clearSearchBtn = document.getElementById('btnClearExpenseSearch');
+  if (clearSearchBtn) {
+    clearSearchBtn.classList.toggle('hidden', rawSearch.length === 0);
+  }
+
   const filteredExp = expenses.filter(e => {
     if (Array.isArray(e.excludedMonths) && e.excludedMonths.includes(activeKey)) return false;
     if (!e.isDebt && !isExpenseActiveInMonth(e, activeKey)) return false;
     const okCat = catFilter === 'all' || e.category === catFilter;
     const okPay = payFilter === 'all' || (e.paymentMethod || 'Pix') === payFilter;
-    return okCat && okPay;
+    if (!okCat || !okPay) return false;
+    if (normSearch) {
+      const cardObj = e.paymentMethod === 'Cartão' && e.cardId
+        ? (appState.cards || []).find(c => c.id === e.cardId)
+        : null;
+      const haystack = [e.name, e.owner, e.category, e.paymentMethod, cardObj?.name || '']
+        .join(' ')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (!haystack.includes(normSearch)) return false;
+    }
+    return true;
   });
 
   const expContainer = document.getElementById('expenseList');
@@ -797,6 +925,7 @@ function renderDespesasTab(appState) {
       const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
       const isDebtEnded = Boolean(exp.isDebt && debtStatus.isPaidOff);
       const isDebtFuture = Boolean(exp.isDebt && debtStatus.isBeforeStart);
+      const isPaidThisMonth = Array.isArray(exp.paidMonths) && exp.paidMonths.includes(activeKey);
       const curVal = getExpenseAmountForMonth(exp, activeKey);
       const nextVal = getExpenseAmountForMonth(exp, nextKey);
       const isSingleMonth = !exp.isDebt && exp.startMonth && exp.endMonth && exp.startMonth === exp.endMonth;
@@ -810,8 +939,8 @@ function renderDespesasTab(appState) {
         : null;
       const methodLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
 
-      const cardStyle = isDebtEnded
-        ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15 opacity-75'
+      const cardStyle = isPaidThisMonth || isDebtEnded
+        ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/45 dark:bg-emerald-950/20'
         : isDebtFuture
         ? 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 opacity-75'
         : isOver
@@ -821,10 +950,11 @@ function renderDespesasTab(appState) {
         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60';
 
       return `
-        <div class="p-4 rounded-xl border ${cardStyle} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex-1 space-y-1.5">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-bold ${isDebtEnded ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(exp.name)}</span>
+        <div class="p-4 rounded-xl border ${cardStyle} flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors">
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-sm font-bold ${(isPaidThisMonth || isDebtEnded) ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(exp.name)}</span>
+              ${isPaidThisMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PAGO ✓</span>` : ''}
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(exp.owner)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
               <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${cardObj && typeof resolveCardTheme === 'function' ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${resolveCardTheme(cardObj).dotColor};"></span>` : ''}${escapeHtml(methodLabel)}</span>
@@ -832,7 +962,7 @@ function renderDespesasTab(appState) {
               ${isSingleMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Somente ${escapeHtml(activeLabel)}</span>` : ''}
               ${isDebtFuture ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">INICIA EM ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</span>` : ''}
               ${hasDiffNext ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35">Próx. ${escapeHtml(nextLabel)}: ${formatBRL(nextVal)}</span>` : ''}
-              ${isOver ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(curVal - exp.limit)})</span>` : ''}
+              ${isOver && !isPaidThisMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(curVal - exp.limit)})</span>` : ''}
               ${exp.isDebt && debtStatus.isActive && debtStatus.remainingAtMonth <= 2 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
             </div>
 
@@ -864,24 +994,32 @@ function renderDespesasTab(appState) {
             ` : ''}
           </div>
 
-          <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-            <div class="text-left sm:text-right">
-              <p class="text-base font-extrabold ${isDebtEnded ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
+          <div class="flex items-center justify-between lg:justify-end gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800/80">
+            <div class="text-left lg:text-right">
+              <p class="text-base font-extrabold tabular-nums ${(isPaidThisMonth || isDebtEnded) ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
             </div>
-            <div class="flex items-center gap-1">
-              <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="px-2 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/30 transition" title="Definir valor de outro mês / próxima fatura">
+            <div class="flex items-center gap-1.5 flex-wrap justify-end">
+              <button type="button" data-action="toggle-expense-paid" data-id="${exp.id}" class="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${
+                isPaidThisMonth
+                  ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-emerald-600 dark:border-emerald-500 shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300'
+              }" title="${isPaidThisMonth ? `Desmarcar pago em ${escapeHtml(activeLabel)}` : `Marcar como pago em ${escapeHtml(activeLabel)}`}">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                <span>${isPaidThisMonth ? 'Pago' : 'Pagar'}</span>
+              </button>
+              <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="h-8 px-2.5 inline-flex items-center rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/30 transition whitespace-nowrap" title="Definir valor de outro mês / próxima fatura">
                 Próx. Fatura
               </button>
               ${exp.isDebt && debtStatus.isActive ? `
-                <button type="button" data-action="pay-expense-debt" data-id="${exp.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-500/30 transition" title="Registrar 1 parcela paga">
+                <button type="button" data-action="pay-expense-debt" data-id="${exp.id}" class="h-8 px-2.5 inline-flex items-center rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-200 dark:border-emerald-500/30 transition whitespace-nowrap" title="Registrar 1 parcela paga">
                   -1 Parc.
                 </button>
               ` : ''}
-              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
+              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition" title="Editar">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
               </button>
-              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition" title="Excluir">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
           </div>
