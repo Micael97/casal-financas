@@ -33,6 +33,7 @@ function renderAll() {
   safeRun('renderSaldoTab', () => renderSaldoTab(state));
   safeRun('renderDespesasTab', () => renderDespesasTab(state));
   safeRun('renderMesTab', () => renderMesTab(state));
+  safeRun('renderMetaTab', () => renderMetaTab(state));
   safeRun('renderComprasTab', () => renderComprasTab(state));
   safeRun('renderNegociacoesTab', () => renderNegociacoesTab(state));
   safeRun('renderSimulator', () => renderSimulator());
@@ -115,7 +116,7 @@ function openCardModal(existing = null) {
       } else {
         state.cards.push(item);
       }
-      commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salva!');
+      commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salvo!');
     }
   );
 }
@@ -867,7 +868,6 @@ document.addEventListener('DOMContentLoaded', () => {
         state = {
           ...getDefaultState(),
           activeMonth: getDefaultMonthKey(),
-          simulateCuts: false,
           expenseCategoryFilter: 'all',
           expensePaymentFilter: 'all',
           cards: [],
@@ -893,14 +893,10 @@ document.addEventListener('DOMContentLoaded', () => {
     commitAndRender();
   });
 
-  document.getElementById('toggleSimulateCuts')?.addEventListener('change', e => {
-    state.simulateCuts = e.target.checked;
-    commitAndRender(state.simulateCuts ? 'Simulando cortes recomendados!' : 'Exibindo gastos atuais.');
-  });
-
   document.getElementById('spendingLimitSlider')?.addEventListener('input', e => {
     state.settings.spendingLimitPct = parseInt(e.target.value, 10) || 75;
     saveState(state);
+    renderMetaTab(state);
     renderSaldoTab(state);
   });
 
@@ -909,6 +905,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (Number.isFinite(val) && val >= 25) {
       state.settings.investmentGoal = val;
       saveState(state);
+      renderMetaTab(state);
       renderSaldoTab(state);
       renderComprasTab(state);
     }
