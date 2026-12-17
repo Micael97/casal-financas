@@ -20,15 +20,23 @@ function commitAndRender(toastMsg) {
   if (toastMsg) showToast(toastMsg);
 }
 
+function safeRun(label, fn) {
+  try {
+    fn();
+  } catch (err) {
+    console.error('[Finanças do Casal] Erro em ' + label + ':', err);
+  }
+}
+
 function renderAll() {
-  updateHeaderAndTabs(state);
-  renderSaldoTab(state);
-  renderDespesasTab(state);
-  renderMesTab(state);
-  renderComprasTab(state);
-  renderNegociacoesTab(state);
-  renderSimulator();
-  if (window.lucide) lucide.createIcons();
+  safeRun('updateHeaderAndTabs', () => updateHeaderAndTabs(state));
+  safeRun('renderSaldoTab', () => renderSaldoTab(state));
+  safeRun('renderDespesasTab', () => renderDespesasTab(state));
+  safeRun('renderMesTab', () => renderMesTab(state));
+  safeRun('renderComprasTab', () => renderComprasTab(state));
+  safeRun('renderNegociacoesTab', () => renderNegociacoesTab(state));
+  safeRun('renderSimulator', () => renderSimulator());
+  safeRun('lucide', () => { if (window.lucide) lucide.createIcons(); });
 }
 
 const INPUT_CLS = 'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm';
@@ -741,7 +749,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const handleReset = () => {
     openModal(
-      'Zerar Todas as Informações?',
+      'Formatar Todas as Informações?',
       `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai apagar todas as receitas, despesas, cartões, compras futuras e negociações para você começar tudo do zero. Deseja continuar?</p>`,
       () => {
         const currentTheme = state.settings.theme || 'light';
@@ -761,7 +769,7 @@ document.addEventListener('DOMContentLoaded', () => {
             theme: currentTheme
           }
         };
-        commitAndRender('Todas as informações foram zeradas!');
+        commitAndRender('Painel formatado! Todas as informações foram zeradas.');
       }
     );
   };
