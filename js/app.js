@@ -4,6 +4,15 @@
 
 let state = loadState();
 
+window.getAppState = () => state;
+window.applyRemoteState = remoteState => {
+  const currentTheme = state?.settings?.theme || 'light';
+  state = normalizeState(remoteState);
+  if (!remoteState?.settings?.theme) state.settings.theme = currentTheme;
+  saveState(state, { skipCloud: true });
+  renderAll();
+};
+
 function commitAndRender(toastMsg) {
   // Salva ANTES de renderizar para nunca perder alterações
   saveState(state);
