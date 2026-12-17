@@ -66,8 +66,89 @@ function ownerSelectHtml(selected, activeProfile) {
   `;
 }
 
+function openPhotoLightbox({ title, src, isCircle = true, isCrest = false, profile = null }) {
+  const modal = document.getElementById('photoLightbox');
+  const titleEl = document.getElementById('lightboxTitle');
+  const wrapEl = document.getElementById('lightboxImageWrap');
+  const actionsEl = document.getElementById('lightboxActions');
+  if (!modal || !titleEl || !wrapEl || !actionsEl) return;
+
+  titleEl.textContent = title || 'Foto';
+
+  if (isCrest) {
+    wrapEl.innerHTML = `
+      <div class="w-60 h-60 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-700 p-4 flex items-center justify-center shadow-xl">
+        <img src="${escapeHtml(src)}" alt="${escapeHtml(title)}" class="w-full h-full object-contain drop-shadow" />
+      </div>
+    `;
+    actionsEl.innerHTML = `
+      <button type="button" data-lightbox-action="close" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition">
+        Fechar
+      </button>
+    `;
+  } else if (src) {
+    wrapEl.innerHTML = `
+      <div class="${isCircle ? 'w-64 h-64 rounded-full' : 'w-64 h-64 rounded-2xl'} overflow-hidden border-4 border-emerald-500/40 shadow-xl bg-slate-100 dark:bg-slate-900">
+        <img src="${src}" alt="${escapeHtml(title)}" class="w-full h-full object-cover" />
+      </div>
+    `;
+    actionsEl.innerHTML = `
+      <button type="button" data-lightbox-action="upload" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold transition">
+        <i data-lucide="camera" class="w-4 h-4"></i>
+        <span>Alterar Foto</span>
+      </button>
+      <button type="button" data-lightbox-action="remove" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="trash-2" class="w-4 h-4"></i>
+        <span>Remover</span>
+      </button>
+    `;
+  } else {
+    const iconName = profile === 'Casal' ? 'users' : 'user';
+    wrapEl.innerHTML = `
+      <div class="w-48 h-48 rounded-full bg-slate-100 dark:bg-slate-800/80 border-2 border-dashed border-slate-300 dark:border-slate-600 flex flex-col items-center justify-center gap-2 text-slate-400 dark:text-slate-500">
+        <i data-lucide="${iconName}" class="w-12 h-12"></i>
+        <span class="text-xs font-medium">Sem foto ainda</span>
+      </div>
+    `;
+    actionsEl.innerHTML = `
+      <button type="button" data-lightbox-action="upload" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold transition">
+        <i data-lucide="camera" class="w-4 h-4"></i>
+        <span>Adicionar Foto</span>
+      </button>
+    `;
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closePhotoLightbox() {
+  const modal = document.getElementById('photoLightbox');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function renderProfileAvatars(appState) {
+  const photos = (appState.settings && appState.settings.profilePhotos) || {};
+  document.querySelectorAll('[data-avatar-trigger]').forEach(slot => {
+    const prof = slot.dataset.avatarTrigger;
+    const src = photos[prof];
+    if (src) {
+      slot.innerHTML = `<img src="${src}" alt="Foto ${escapeHtml(prof)}" class="w-full h-full object-cover rounded-full" />`;
+      slot.title = `Clique para ampliar ou alterar a foto de ${prof}`;
+    } else {
+      const iconName = prof === 'Casal' ? 'users' : 'user';
+      slot.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5"></i>`;
+      slot.title = `Clique para adicionar foto de ${prof}`;
+    }
+  });
+}
+
 function updateHeaderAndTabs(appState) {
   applyTheme(appState.settings.theme || 'light');
+  renderProfileAvatars(appState);
 
   const activeKey = appState.activeMonth || getDefaultMonthKey();
   const nextKey = shiftMonthKey(activeKey, 1);
