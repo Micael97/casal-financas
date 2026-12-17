@@ -156,14 +156,17 @@ function openCardModal(existing = null) {
   openModal(
     existing ? 'Editar Cartão' : 'Novo Cartão',
     `
-      <div id="modalCardPreview" class="bank-card ${initTheme.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3 flex items-center justify-between" style="background: ${initTheme.gradient};">
-        <div class="relative z-10">
-          <span id="modalCardPreviewMark" class="${initTheme.markClass}">${escapeHtml(initTheme.mark || existing?.name || 'Seu Cartão')}</span>
-          <p id="modalCardPreviewSub" class="text-[11px] opacity-80 mt-0.5">${escapeHtml(initTheme.label)}</p>
+      <div id="modalCardPreview" class="bank-card ${initTheme.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3.5 flex items-center justify-between gap-2" style="background: ${initTheme.gradient};">
+        <div class="relative z-10 flex items-center gap-2.5 min-w-0">
+          <div id="modalCardPreviewLogo">${typeof renderBankLogoSvg === 'function' ? renderBankLogoSvg(initTheme, existing?.name || 'Seu Cartão') : escapeHtml(initTheme.label)}</div>
+          <div id="modalCardPreviewChipWrap" class="flex items-center gap-1.5">
+            ${initTheme.hasChip ? '<div class="bank-card-chip" aria-hidden="true"></div>' : ''}
+            ${initTheme.hasContactless && typeof renderContactlessSvg === 'function' ? renderContactlessSvg(initTheme.isLight) : ''}
+          </div>
         </div>
-        <div class="relative z-10 flex items-center gap-2">
-          <span id="modalCardPreviewTier" class="text-[10px] font-semibold lowercase opacity-80">${escapeHtml(initTheme.tier || 'crédito')}</span>
-          <div class="bank-card-chip" aria-hidden="true"></div>
+        <div class="relative z-10 flex items-center gap-2 shrink-0">
+          <span id="modalCardPreviewTier" class="text-[10px] font-semibold lowercase opacity-85">${escapeHtml(initTheme.tier || '')}</span>
+          <div id="modalCardPreviewNet">${typeof renderCardNetworkBadge === 'function' ? renderCardNetworkBadge(initTheme.network, initTheme.isLight) : ''}</div>
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -221,16 +224,17 @@ function openCardModal(existing = null) {
     const bankVal = document.getElementById('modalCardBankSelect')?.value || 'auto';
     const t = resolveCardTheme({ name: nameVal, bank: bankVal });
     const box = document.getElementById('modalCardPreview');
-    const mark = document.getElementById('modalCardPreviewMark');
-    const sub = document.getElementById('modalCardPreviewSub');
+    const logo = document.getElementById('modalCardPreviewLogo');
+    const chipWrap = document.getElementById('modalCardPreviewChipWrap');
     const tier = document.getElementById('modalCardPreviewTier');
-    if (!box || !mark || !sub || !tier) return;
+    const net = document.getElementById('modalCardPreviewNet');
+    if (!box || !logo || !chipWrap || !tier || !net) return;
     box.style.background = t.gradient;
-    box.className = `bank-card ${t.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3 flex items-center justify-between`;
-    mark.className = t.markClass;
-    mark.textContent = t.mark || nameVal.trim() || 'Seu Cartão';
-    sub.textContent = t.label;
-    tier.textContent = t.tier || 'crédito';
+    box.className = `bank-card ${t.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3.5 flex items-center justify-between gap-2`;
+    logo.innerHTML = typeof renderBankLogoSvg === 'function' ? renderBankLogoSvg(t, nameVal.trim() || 'Seu Cartão') : escapeHtml(t.label);
+    chipWrap.innerHTML = `${t.hasChip ? '<div class="bank-card-chip" aria-hidden="true"></div>' : ''}${t.hasContactless && typeof renderContactlessSvg === 'function' ? renderContactlessSvg(t.isLight) : ''}`;
+    tier.textContent = t.tier || '';
+    net.innerHTML = typeof renderCardNetworkBadge === 'function' ? renderCardNetworkBadge(t.network, t.isLight) : '';
   };
   document.getElementById('modalCardNameInput')?.addEventListener('input', updatePreview);
   document.getElementById('modalCardBankSelect')?.addEventListener('change', updatePreview);
@@ -434,6 +438,7 @@ function openExpenseModal(existing = null) {
 
       // Garante que o mês atual não fique preso em excludedMonths ao salvar/editar
       const excludedMonths = (existing?.excludedMonths || []).filter(m => m !== activeKey);
+      const paidMonths = Array.isArray(existing?.paidMonths) ? existing.paidMonths : [];
 
       const item = {
         id: existing ? existing.id : 'exp-' + Date.now(),
@@ -445,6 +450,7 @@ function openExpenseModal(existing = null) {
         amount: baseAmount,
         monthlyAmounts,
         excludedMonths,
+        paidMonths,
         limit: Math.max(0, parseMoney(fd.get('limit'))),
         isDebt,
         startMonth,
@@ -1026,6 +1032,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  document.getElementById('expenseSearchInput')?.addEventListener('input', e => {
+    state.expenseSearch = e.target.value;
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
+
+  document.getElementById('btnClearExpenseSearch')?.addEventListener('click', () => {
+    state.expenseSearch = '';
+    const inp = document.getElementById('expenseSearchInput');
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
+
   document.getElementById('expenseCategoryFilter')?.addEventListener('change', e => {
     state.expenseCategoryFilter = e.target.value;
     saveState(state);
@@ -1069,15 +1092,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  document.body.addEventListener('click', e => {
-    const monthBtn = e.target.closest('[data-select-month]');
+  document.addEventListener('click', e => {
+    const targetEl = e.target && typeof e.target.closest === 'function' ? e.target : e.target?.parentElement;
+    if (!targetEl) return;
+
+    const monthBtn = targetEl.closest('[data-select-month]');
     if (monthBtn) {
-      state.activeMonth = monthBtn.dataset.selectMonth;
+      state.activeMonth = clampMonthKey(monthBtn.dataset.selectMonth);
       commitAndRender();
       return;
     }
 
-    const btn = e.target.closest('[data-action]');
+    const btn = targetEl.closest('[data-action]');
     if (!btn) return;
     const action = btn.dataset.action;
     const id = btn.dataset.id;
@@ -1104,6 +1130,27 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (action === 'delete-expense') {
       const item = state.expenses.find(x => x.id === id);
       if (item) openDeleteExpenseModal(item);
+    } else if (action === 'toggle-expense-paid') {
+      const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
+      const activeLabel = formatMonthLabel(activeKey, false);
+      let markedPaid = false;
+      let expName = '';
+      let matched = false;
+      state.expenses = state.expenses.map(x => {
+        if (String(x.id) !== String(id)) return x;
+        matched = true;
+        expName = x.name;
+        const paid = Array.isArray(x.paidMonths) ? [...x.paidMonths] : [];
+        if (paid.includes(activeKey)) {
+          markedPaid = false;
+          return { ...x, paidMonths: paid.filter(m => m !== activeKey) };
+        }
+        markedPaid = true;
+        return { ...x, paidMonths: Array.from(new Set([...paid, activeKey])) };
+      });
+      if (matched) {
+        commitAndRender(markedPaid ? `"${expName}" marcada como paga em ${activeLabel}!` : `Marcação de pago removida em ${activeLabel}.`);
+      }
     } else if (action === 'pay-expense-debt') {
       state.expenses = state.expenses.map(x =>
         (x.id === id && x.remainingMonths > 0) ? { ...x, remainingMonths: x.remainingMonths - 1 } : x
