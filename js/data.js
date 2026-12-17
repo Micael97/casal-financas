@@ -31,7 +31,12 @@ function getDefaultState() {
       investmentGoal: 250,
       spendingLimitPct: 75,
       strategy: 'avalanche', // 'avalanche' | 'snowball'
-      theme: 'light'
+      theme: 'light',
+      profilePhotos: {
+        Casal: '',
+        Micael: '',
+        Adria: ''
+      }
     },
     cards: getDefaultCards(),
     incomes: [
@@ -166,7 +171,14 @@ function normalizeState(parsed) {
     expenses,
     negotiations,
     futurePurchases,
-    settings: { ...def.settings, ...(parsed.settings || {}) }
+    settings: {
+      ...def.settings,
+      ...(parsed.settings || {}),
+      profilePhotos: {
+        ...def.settings.profilePhotos,
+        ...((parsed.settings && parsed.settings.profilePhotos) || {})
+      }
+    }
   };
 }
 
