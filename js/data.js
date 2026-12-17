@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/data.js — Dados iniciais, cartões, persistência robusta (localStorage + IndexedDB) e Backup JSON
+   js/data.js — Dados iniciais, cartões, persistência (localStorage + IndexedDB) e Backup JSON
    ========================================================================== */
 
 const STORAGE_KEY = 'conselheiro_micael_adria_v2';
@@ -7,6 +7,7 @@ const LEGACY_STORAGE_KEY = 'conselheiro_micael_adria_v1';
 const IDB_NAME = 'conselheiro_casal_db';
 const IDB_STORE = 'state_store';
 const IDB_KEY = 'main_state';
+const VALID_TABS = ['saldo', 'despesas', 'mes', 'meta', 'compras', 'negociacoes'];
 
 function getDefaultCards() {
   return [
@@ -22,7 +23,6 @@ function getDefaultState() {
     activeTab: 'saldo',
     activeProfile: 'Casal', // 'Casal' | 'Micael' | 'Adria'
     activeMonth: defaultMonth,
-    simulateCuts: false,
     expenseCategoryFilter: 'all',
     expensePaymentFilter: 'all',
     bannerDismissed: false,
@@ -106,7 +106,6 @@ function sanitizeMonthlyAmounts(rawObj) {
   const clean = {};
   if (!rawObj || typeof rawObj !== 'object') return clean;
   Object.keys(rawObj).forEach(k => {
-    // Mantém apenas meses de 2027 em diante (descarta lixo de 2026 para trás)
     if (/^\d{4}-\d{2}$/.test(k) && k >= '2027-01' && k <= '2027-12') {
       const v = Number(rawObj[k]);
       if (Number.isFinite(v) && v >= 0) clean[k] = v;
@@ -125,7 +124,6 @@ function normalizeState(parsed) {
   const def = getDefaultState();
   if (!parsed || typeof parsed !== 'object') return def;
 
-  // Preserva listas vazias caso o usuário tenha apagado intencionalmente
   const cards = Array.isArray(parsed.cards) ? parsed.cards : getDefaultCards();
   const incomes = Array.isArray(parsed.incomes) ? parsed.incomes : def.incomes;
   const negotiations = Array.isArray(parsed.negotiations) ? parsed.negotiations : def.negotiations;
@@ -162,10 +160,16 @@ function normalizeState(parsed) {
     ? clampMonthKey(parsed.activeMonth || def.activeMonth)
     : '2027-01';
 
+  const safeTab = VALID_TABS.includes(parsed.activeTab) ? parsed.activeTab : def.activeTab;
+
   return {
-    ...def,
-    ...parsed,
+    activeTab: safeTab,
+    activeProfile: ['Casal', 'Micael', 'Adria'].includes(parsed.activeProfile) ? parsed.activeProfile : def.activeProfile,
     activeMonth: safeMonth,
+    expenseCategoryFilter: parsed.expenseCategoryFilter || 'all',
+    expensePaymentFilter: parsed.expensePaymentFilter || 'all',
+    bannerDismissed: Boolean(parsed.bannerDismissed),
+    lastSavedAt: parsed.lastSavedAt || null,
     cards,
     incomes,
     expenses,
