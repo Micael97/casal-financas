@@ -1,9 +1,90 @@
 /* ==========================================================================
-   js/charts.js — Gráficos Chart.js adaptados para Modo Claro e Modo Escuro
+   js/charts.js — Gráficos Chart.js (Modo Claro/Escuro) com valores visíveis na projeção
    ========================================================================== */
 
 let projectionChartInstance = null;
 let breakdownChartInstance = null;
+
+function formatChartValue(value, compact) {
+  const num = Number(value) || 0;
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (compact && abs >= 1000) {
+    return `${sign}${(abs / 1000).toFixed(1).replace('.', ',')}k`;
+  }
+  return `${sign}${Math.round(abs).toLocaleString('pt-BR')}`;
+}
+
+const projectionValueLabelsPlugin = {
+  id: 'projectionValueLabels',
+  afterDatasetsDraw(chart) {
+    const { ctx, chartArea, width } = chart;
+    if (!chartArea) return;
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const compact = width < 560;
+    const barMeta = chart.getDatasetMeta(0);
+    const balMeta = chart.getDatasetMeta(1);
+    const accMeta = chart.getDatasetMeta(2);
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = compact ? '700 9px Inter, sans-serif' : '700 10px Inter, sans-serif';
+
+    // 1. Valores de Despesas + Dívidas (barras)
+    if (barMeta && !barMeta.hidden) {
+      const barData = chart.data.datasets[0].data || [];
+      ctx.fillStyle = isDark ? '#fda4af' : '#be123c';
+      barMeta.data.forEach((bar, idx) => {
+        const val = Number(barData[idx]) || 0;
+        if (val <= 0) return;
+        const text = formatChartValue(val, compact);
+        const y = Math.max(chartArea.top + 10, bar.y - 5);
+        ctx.fillText(text, bar.x, y);
+      });
+    }
+
+    // 2. Valores de Saldo Mensal (linha principal)
+    if (balMeta && !balMeta.hidden) {
+      const balData = chart.data.datasets[1].data || [];
+      balMeta.data.forEach((pt, idx) => {
+        const val = Number(balData[idx]) || 0;
+        const text = (val > 0 ? '+' : '') + formatChartValue(val, compact);
+        ctx.fillStyle = val >= 0
+          ? (isDark ? '#34d399' : '#047857')
+          : (isDark ? '#fb7185' : '#e11d48');
+
+        // Evita sobreposição com o rótulo da barra se estiverem muito próximos
+        const barEl = barMeta && !barMeta.hidden ? barMeta.data[idx] : null;
+        let y = val >= 0 ? pt.y - 10 : pt.y + 14;
+        if (barEl && Math.abs(y - (barEl.y - 5)) < 14) {
+          y = pt.y + 14;
+        }
+        y = Math.min(chartArea.bottom - 4, Math.max(chartArea.top + 10, y));
+        ctx.fillText(text, pt.x, y);
+      });
+    }
+
+    // 3. Valor final do Acumulado Conta Conjunta (12º mês)
+    if (accMeta && !accMeta.hidden && accMeta.data.length > 0) {
+      const accData = chart.data.datasets[2].data || [];
+      const lastIdx = accMeta.data.length - 1;
+      const lastVal = Number(accData[lastIdx]) || 0;
+      if (lastVal > 0) {
+        const lastPt = accMeta.data[lastIdx];
+        ctx.fillStyle = isDark ? '#2dd4bf' : '#0f766e';
+        ctx.textAlign = 'right';
+        ctx.fillText(
+          `R$ ${formatChartValue(lastVal, false)}`,
+          Math.min(chartArea.right, lastPt.x + 2),
+          Math.max(chartArea.top + 10, lastPt.y - 10)
+        );
+      }
+    }
+
+    ctx.restore();
+  }
+};
 
 function renderCharts(snap, projRows) {
   if (typeof Chart === 'undefined') return;
@@ -22,6 +103,7 @@ function renderCharts(snap, projRows) {
     if (projectionChartInstance) projectionChartInstance.destroy();
     projectionChartInstance = new Chart(ctxProj, {
       type: 'bar',
+      plugins: [projectionValueLabelsPlugin],
       data: {
         labels: projRows.map(r => r.label),
         datasets: [
@@ -65,6 +147,9 @@ function renderCharts(snap, projRows) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        layout: {
+          padding: { top: 24, right: 8, left: 4, bottom: 0 }
+        },
         interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: {
