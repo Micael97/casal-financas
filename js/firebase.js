@@ -8,12 +8,12 @@
 // nas Configurações do Projeto no Console do Firebase).
 // =========================================================================
 const firebaseConfig = {
-  apiKey: "COLE_SUA_API_KEY_AQUI",
-  authDomain: "COLE_SEU_AUTH_DOMAIN_AQUI",
-  projectId: "COLE_SEU_PROJECT_ID_AQUI",
-  storageBucket: "COLE_SEU_STORAGE_BUCKET_AQUI",
-  messagingSenderId: "COLE_SEU_MESSAGING_SENDER_ID_AQUI",
-  appId: "COLE_SEU_APP_ID_AQUI"
+  apiKey: "AIzaSyDWl4Vz1Bt0MBgdcv4d8wchpVp0GX4PIXA",
+  authDomain: "casal-financas-fcdde.firebaseapp.com",
+  projectId: "casal-financas-fcdde",
+  storageBucket: "casal-financas-fcdde.firebasestorage.app",
+  messagingSenderId: "967553448899",
+  appId: "1:967553448899:web:01f39d53096b7d8dcd1b76"
 };
 
 const CLOUD_COLLECTION = 'casal_financas';
