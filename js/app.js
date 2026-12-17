@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/app.js — Inicialização, eventos, filtro de mês, faturas variáveis e salvamento garantido
+   js/app.js — Inicialização, eventos, modal polido de despesas e exclusão por mês
    ========================================================================== */
 
 let state = loadState();
@@ -120,6 +120,14 @@ function openExpenseModal(existing = null) {
   const method = existing?.paymentMethod || 'Pix';
   const selectedCardId = existing?.cardId || (state.cards[0]?.id || '');
 
+  const isExistingSingleMonth = Boolean(
+    existing && !existing.isDebt && existing.startMonth && existing.endMonth && existing.startMonth === existing.endMonth
+  );
+  // Para nova despesa Variável, o padrão é "Somente neste mês" (evita repetir sem querer nos meses seguintes)
+  const defaultRecurrence = existing
+    ? (isExistingSingleMonth ? 'once' : 'monthly')
+    : (cat === 'Fixa' ? 'monthly' : 'once');
+
   const currentMonthValue = existing ? getExpenseAmountForMonth(existing, activeKey) : '';
   const existingNextOverride = (existing?.monthlyAmounts && Object.prototype.hasOwnProperty.call(existing.monthlyAmounts, nextKey))
     ? existing.monthlyAmounts[nextKey]
@@ -138,25 +146,33 @@ function openExpenseModal(existing = null) {
     `<option value="${mk}" ${mk === debtStartMonth ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
   ).join('');
 
+  const hasAdvancedValues = Boolean((existing?.limit || 0) > 0 || existingNextOverride !== '');
+
   openModal(
-    existing ? `Editar Despesa (${activeLabel})` : `Nova Despesa ou Fatura (${activeLabel})`,
+    existing ? `Editar Despesa (${activeLabel})` : `Nova Despesa (${activeLabel})`,
     `
       <div>
         <label class="${LABEL_CLS}">Descrição</label>
         <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Academia, Fatura Sicredi, Mercado..." class="${INPUT_CLS}" />
       </div>
+
       <div class="grid grid-cols-2 gap-3">
-        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
         <div>
-          <label class="${LABEL_CLS}">Categoria</label>
+          <label class="${LABEL_CLS}">Valor em ${escapeHtml(activeLabel)} (R$)</label>
+          <input name="amount" type="text" inputmode="decimal" required value="${currentMonthValue}" placeholder="Ex: 150,00" class="${INPUT_CLS}" />
+        </div>
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Tipo / Categoria</label>
           <select name="category" id="modalExpCategory" class="${INPUT_CLS}">
-            <option value="Fixa" ${cat === 'Fixa' ? 'selected' : ''}>Fixa</option>
-            <option value="Variável" ${cat === 'Variável' ? 'selected' : ''}>Variável</option>
+            <option value="Variável" ${cat === 'Variável' ? 'selected' : ''}>Variável / Avulsa</option>
+            <option value="Fixa" ${cat === 'Fixa' ? 'selected' : ''}>Fixa (Todo mês)</option>
             <option value="Dívida" ${cat === 'Dívida' ? 'selected' : ''}>Dívida Parcelada</option>
           </select>
         </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="${LABEL_CLS}">Forma de Pagamento</label>
           <select name="paymentMethod" id="modalPaymentMethod" class="${INPUT_CLS}">
@@ -165,53 +181,34 @@ function openExpenseModal(existing = null) {
             <option value="Boleto" ${method === 'Boleto' ? 'selected' : ''}>Boleto</option>
           </select>
         </div>
-        <div id="modalCardWrapper" class="${method === 'Cartão' ? '' : 'hidden'}">
-          <label class="${LABEL_CLS}">Qual Cartão?</label>
-          <select name="cardId" class="${INPUT_CLS}">
-            <option value="">Outro / Não vinculado</option>
-            ${cardOptions}
-          </select>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="${LABEL_CLS}">Valor em ${escapeHtml(activeLabel)} (R$)</label>
-          <input name="amount" type="text" inputmode="decimal" required value="${currentMonthValue}" placeholder="Ex: 100,00" class="${INPUT_CLS}" />
-        </div>
-        <div>
-          <label class="${LABEL_CLS}">Limite Ideal (R$, 0 = sem teto)</label>
-          <input name="limit" type="text" inputmode="decimal" value="${existing?.limit ?? 0}" class="${INPUT_CLS}" />
-        </div>
       </div>
 
-      <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-        <input name="applyAsDefault" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
-        <span>Usar este valor como padrão nos outros meses sem valor específico</span>
-      </label>
-
-      <!-- Próxima Fatura / Valor Variável -->
-      <div class="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-500/30 space-y-2.5">
-        <p class="text-xs font-bold text-indigo-900 dark:text-indigo-200">Próxima Fatura / Valor Variável (opcional):</p>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-indigo-800 dark:text-indigo-300 mb-1">Mês da Próxima Fatura</label>
-            <select name="nextInvoiceMonth" id="modalNextInvoiceMonth" class="${INPUT_CLS}">
-              ${monthOptions}
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-indigo-800 dark:text-indigo-300 mb-1">Valor nesse mês (R$)</label>
-            <input name="nextInvoiceAmount" id="modalNextInvoiceAmount" type="text" inputmode="decimal" value="${existingNextOverride}" placeholder="Ex: 300,00" class="${INPUT_CLS}" />
-          </div>
-        </div>
-        <p class="text-[11px] text-indigo-700/90 dark:text-indigo-300/80">
-          Ex.: se em ${escapeHtml(activeLabel)} é R$ 100 e em ${escapeHtml(formatMonthLabel(nextKey, false))} é R$ 300, informe 300 aqui.
-        </p>
+      <div id="modalCardWrapper" class="${method === 'Cartão' ? '' : 'hidden'}">
+        <label class="${LABEL_CLS}">Qual Cartão?</label>
+        <select name="cardId" class="${INPUT_CLS}">
+          <option value="">Outro / Não vinculado</option>
+          ${cardOptions}
+        </select>
       </div>
 
-      <!-- Dívida Parcelada -->
-      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
-        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Se for Dívida / Compra Parcelada (encerra automaticamente):</p>
+      <!-- Recorrência (só aparece para Fixa ou Variável) -->
+      <div id="modalRecurrenceBox" class="${cat === 'Dívida' ? 'hidden' : ''} p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Repetição nos meses de 2027:</p>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input type="radio" name="recurrence" value="once" ${defaultRecurrence === 'once' ? 'checked' : ''} class="accent-emerald-500" />
+            <span>Somente ${escapeHtml(activeLabel)}</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input type="radio" name="recurrence" value="monthly" ${defaultRecurrence === 'monthly' ? 'checked' : ''} class="accent-emerald-500" />
+            <span>Todo mês (${escapeHtml(activeLabel)}+)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Dívida Parcelada (só aparece quando escolher Dívida Parcelada) -->
+      <div id="modalDebtBox" class="${cat === 'Dívida' ? '' : 'hidden'} p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-500/30 space-y-3">
+        <p class="text-xs font-bold text-amber-900 dark:text-amber-200">Detalhes da Dívida Parcelada (encerra automaticamente):</p>
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mês de Início</label>
@@ -220,8 +217,8 @@ function openExpenseModal(existing = null) {
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Parcelas Rest.</label>
-            <input name="remainingMonths" id="modalRemainingMonths" type="number" min="0" max="120" value="${existing?.remainingMonths ?? 0}" class="${INPUT_CLS}" />
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Parcelas</label>
+            <input name="remainingMonths" id="modalRemainingMonths" type="number" min="1" max="120" value="${existing?.isDebt ? (existing.remainingMonths || 1) : 1}" class="${INPUT_CLS}" />
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Juros (% a.m.)</label>
@@ -233,28 +230,86 @@ function openExpenseModal(existing = null) {
           <span>Incide IOF (0,38% + 0,0082% ao dia)</span>
         </label>
       </div>
+
+      <!-- Opções Avançadas (recolhido para manter a tela limpa) -->
+      <details ${hasAdvancedValues ? 'open' : ''} class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-3 py-2.5">
+        <summary class="text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer select-none">
+          Opções avançadas (Limite ideal / Valor diferente em outro mês)
+        </summary>
+        <div class="mt-3 space-y-3">
+          <div>
+            <label class="${LABEL_CLS}">Limite Ideal / Teto Mensal (R$, 0 = sem teto)</label>
+            <input name="limit" type="text" inputmode="decimal" value="${existing?.limit ?? 0}" class="${INPUT_CLS}" />
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-500/30 space-y-2">
+            <p class="text-[11px] font-bold text-indigo-900 dark:text-indigo-200">Definir valor diferente em outro mês (opcional):</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-medium text-indigo-800 dark:text-indigo-300 mb-1">Mês</label>
+                <select name="nextInvoiceMonth" id="modalNextInvoiceMonth" class="${INPUT_CLS}">
+                  ${monthOptions}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-indigo-800 dark:text-indigo-300 mb-1">Valor (R$)</label>
+                <input name="nextInvoiceAmount" id="modalNextInvoiceAmount" type="text" inputmode="decimal" value="${existingNextOverride}" placeholder="Ex: 300,00" class="${INPUT_CLS}" />
+              </div>
+            </div>
+          </div>
+
+          ${existing ? `
+            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input name="applyAsDefault" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+              <span>Usar este valor como padrão nos outros meses</span>
+            </label>
+          ` : ''}
+        </div>
+      </details>
     `,
     fd => {
       const category = String(fd.get('category') || 'Variável');
       const paymentMethod = String(fd.get('paymentMethod') || 'Pix');
       const cardId = paymentMethod === 'Cartão' ? String(fd.get('cardId') || '') : '';
-      const rem = Math.max(0, parseInt(fd.get('remainingMonths'), 10) || 0);
-
-      // Respeita a categoria escolhida pelo usuário (evita voltar para Dívida ao trocar para Fixa/Variável)
       const isDebt = category === 'Dívida';
+      const recurrence = String(fd.get('recurrence') || (category === 'Fixa' ? 'monthly' : 'once'));
+      const rem = Math.max(1, parseInt(fd.get('remainingMonths'), 10) || 1);
+
       const currentVal = Math.max(0, parseMoney(fd.get('amount')));
-      const applyAsDefault = fd.get('applyAsDefault') === 'on';
+      const applyAsDefault = !existing || fd.get('applyAsDefault') === 'on';
 
       const monthlyAmounts = { ...(existing?.monthlyAmounts || {}) };
       monthlyAmounts[activeKey] = currentVal;
 
       const nextMonthChosen = String(fd.get('nextInvoiceMonth') || '');
       const nextAmountRaw = String(fd.get('nextInvoiceAmount') ?? '').trim();
+      let hasExplicitNextMonth = false;
       if (nextMonthChosen && nextAmountRaw !== '') {
         monthlyAmounts[nextMonthChosen] = Math.max(0, parseMoney(nextAmountRaw));
+        hasExplicitNextMonth = true;
       }
 
-      const baseAmount = (!existing || applyAsDefault) ? currentVal : (existing.amount ?? currentVal);
+      const baseAmount = applyAsDefault ? currentVal : (existing?.amount ?? currentVal);
+
+      // Define início e fim conforme a escolha do usuário
+      let startMonth = existing?.startMonth || activeKey;
+      let endMonth = existing?.endMonth || '';
+
+      if (isDebt) {
+        startMonth = clampMonthKey(fd.get('startMonth') || activeKey);
+        endMonth = '';
+      } else if (recurrence === 'once') {
+        startMonth = activeKey;
+        endMonth = hasExplicitNextMonth && nextMonthChosen > activeKey ? nextMonthChosen : activeKey;
+      } else {
+        // Todo mês a partir do mês atual (ou mantém o startMonth original se já existia)
+        startMonth = existing ? (existing.startMonth || '2027-01') : activeKey;
+        // Se estava marcada como única antes e mudou para "Todo mês", limpa o endMonth
+        if (isExistingSingleMonth) endMonth = '';
+      }
+
+      // Garante que o mês atual não fique preso em excludedMonths ao salvar/editar
+      const excludedMonths = (existing?.excludedMonths || []).filter(m => m !== activeKey);
 
       const item = {
         id: existing ? existing.id : 'exp-' + Date.now(),
@@ -265,10 +320,12 @@ function openExpenseModal(existing = null) {
         cardId,
         amount: baseAmount,
         monthlyAmounts,
+        excludedMonths,
         limit: Math.max(0, parseMoney(fd.get('limit'))),
         isDebt,
-        startMonth: isDebt ? clampMonthKey(fd.get('startMonth') || activeKey) : (existing?.startMonth || activeKey),
-        remainingMonths: isDebt ? Math.max(1, rem) : 0,
+        startMonth,
+        endMonth,
+        remainingMonths: isDebt ? rem : 0,
         interestRate: isDebt ? Math.max(0, parseMoney(fd.get('interestRate'))) : 0,
         hasIof: isDebt ? fd.get('hasIof') === 'on' : false
       };
@@ -291,12 +348,20 @@ function openExpenseModal(existing = null) {
     });
   }
 
-  // Zerar parcelas restantes se o usuário trocar de Dívida para Fixa/Variável
+  // Alternar blocos visíveis conforme Categoria (Fixa / Variável / Dívida)
   const catSel = document.getElementById('modalExpCategory');
-  const remInput = document.getElementById('modalRemainingMonths');
-  if (catSel && remInput) {
+  const debtBox = document.getElementById('modalDebtBox');
+  const recBox = document.getElementById('modalRecurrenceBox');
+  if (catSel && debtBox && recBox) {
     catSel.addEventListener('change', () => {
-      if (catSel.value !== 'Dívida') remInput.value = 0;
+      const isDebtCat = catSel.value === 'Dívida';
+      debtBox.classList.toggle('hidden', !isDebtCat);
+      recBox.classList.toggle('hidden', isDebtCat);
+      if (!existing && !isDebtCat) {
+        const targetVal = catSel.value === 'Fixa' ? 'monthly' : 'once';
+        const radio = document.querySelector(`input[name="recurrence"][value="${targetVal}"]`);
+        if (radio) radio.checked = true;
+      }
     });
   }
 
@@ -314,437 +379,3 @@ function openExpenseModal(existing = null) {
     });
   }
 }
-
-function openQuickMonthInvoiceModal(expense) {
-  const activeKey = state.activeMonth || getDefaultMonthKey();
-  const nextKey = shiftMonthKey(activeKey, 1);
-  const existingNextVal = (expense.monthlyAmounts && Object.prototype.hasOwnProperty.call(expense.monthlyAmounts, nextKey))
-    ? expense.monthlyAmounts[nextKey]
-    : getExpenseAmountForMonth(expense, nextKey);
-
-  const monthOptions = getAvailableMonthKeys(activeKey).map(mk =>
-    `<option value="${mk}" ${mk === nextKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
-  ).join('');
-
-  openModal(
-    `Valor por Mês — ${expense.name}`,
-    `
-      <p class="text-xs text-slate-600 dark:text-slate-300">
-        Defina um valor específico para qualquer mês (ex.: janeiro R$ 100 e fevereiro R$ 300). O restante dos meses continua usando o valor padrão (${formatBRL(expense.amount)}).
-      </p>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="${LABEL_CLS}">Mês da Fatura</label>
-          <select name="targetMonth" id="quickTargetMonth" class="${INPUT_CLS}">
-            ${monthOptions}
-          </select>
-        </div>
-        <div>
-          <label class="${LABEL_CLS}">Valor nesse Mês (R$)</label>
-          <input name="targetAmount" id="quickTargetAmount" type="text" inputmode="decimal" required value="${existingNextVal}" class="${INPUT_CLS}" />
-        </div>
-      </div>
-    `,
-    fd => {
-      const mk = String(fd.get('targetMonth') || nextKey);
-      const val = Math.max(0, parseMoney(fd.get('targetAmount')));
-      state.expenses = state.expenses.map(e => {
-        if (e.id !== expense.id) return e;
-        const monthlyAmounts = { ...(e.monthlyAmounts || {}), [mk]: val };
-        return { ...e, monthlyAmounts };
-      });
-      commitAndRender(`Fatura de ${formatMonthLabel(mk, false)} salva (${formatBRL(val)})!`);
-    }
-  );
-
-  const sel = document.getElementById('quickTargetMonth');
-  const inp = document.getElementById('quickTargetAmount');
-  if (sel && inp) {
-    sel.addEventListener('change', () => {
-      inp.value = getExpenseAmountForMonth(expense, sel.value);
-    });
-  }
-}
-
-function openPurchaseModal(existing = null) {
-  const prio = existing?.priority || 'Média';
-  openModal(
-    existing ? 'Editar Compra Futura' : 'Nova Compra Futura',
-    `
-      <div>
-        <label class="${LABEL_CLS}">O que desejam comprar?</label>
-        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Geladeira, Viagem, Notebook..." class="${INPUT_CLS}" />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
-        <div>
-          <label class="${LABEL_CLS}">Prioridade</label>
-          <select name="priority" class="${INPUT_CLS}">
-            <option value="Alta" ${prio === 'Alta' ? 'selected' : ''}>Alta</option>
-            <option value="Média" ${prio === 'Média' ? 'selected' : ''}>Média</option>
-            <option value="Baixa" ${prio === 'Baixa' ? 'selected' : ''}>Baixa</option>
-          </select>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="${LABEL_CLS}">Valor Estimado (R$)</label>
-          <input name="price" type="text" inputmode="decimal" required value="${existing?.price ?? ''}" class="${INPUT_CLS}" />
-        </div>
-        <div>
-          <label class="${LABEL_CLS}">Valor Já Guardado (R$)</label>
-          <input name="saved" type="text" inputmode="decimal" value="${existing?.saved ?? 0}" class="${INPUT_CLS}" />
-        </div>
-      </div>
-    `,
-    fd => {
-      const item = {
-        id: existing ? existing.id : 'pur-' + Date.now(),
-        name: String(fd.get('name')).trim(),
-        owner: fd.get('owner'),
-        priority: fd.get('priority'),
-        price: Math.max(1, parseMoney(fd.get('price')) || 1),
-        saved: Math.max(0, parseMoney(fd.get('saved')))
-      };
-      if (existing) {
-        state.futurePurchases = state.futurePurchases.map(p => p.id === existing.id ? item : p);
-      } else {
-        state.futurePurchases.push(item);
-      }
-      commitAndRender(existing ? 'Compra futura atualizada!' : 'Compra futura adicionada!');
-    }
-  );
-}
-
-function openNegotiationModal(existing = null) {
-  openModal(
-    existing ? 'Editar Negociação Serasa' : 'Nova Negociação no Serasa',
-    `
-      <div>
-        <label class="${LABEL_CLS}">Credor / Instituição (Serasa)</label>
-        <input name="creditor" required value="${escapeHtml(existing?.creditor || '')}" placeholder="Ex: Banco X, Loja Y..." class="${INPUT_CLS}" />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
-        <div>
-          <label class="${LABEL_CLS}">Valor Original (R$)</label>
-          <input name="originalAmount" type="text" inputmode="decimal" required value="${existing?.originalAmount ?? ''}" class="${INPUT_CLS}" />
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="${LABEL_CLS}">Valor Negociado (R$)</label>
-          <input name="negotiatedAmount" type="text" inputmode="decimal" required value="${existing?.negotiatedAmount ?? ''}" class="${INPUT_CLS}" />
-        </div>
-        <div>
-          <label class="${LABEL_CLS}">Juros do Acordo (% a.m.)</label>
-          <input name="interestRate" type="text" inputmode="decimal" value="${existing?.interestRate ?? 2.5}" class="${INPUT_CLS}" />
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="${LABEL_CLS}">Total de Parcelas</label>
-          <input name="totalInstallments" type="number" min="1" max="60" required value="${existing?.totalInstallments ?? 6}" class="${INPUT_CLS}" />
-        </div>
-        <div>
-          <label class="${LABEL_CLS}">Parcelas Já Pagas</label>
-          <input name="paidInstallments" type="number" min="0" max="60" value="${existing?.paidInstallments ?? 0}" class="${INPUT_CLS}" />
-        </div>
-      </div>
-      <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
-        <input name="hasIof" type="checkbox" ${existing ? (existing.hasIof ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-emerald-500 rounded" />
-        <span>Incide IOF (0,38% fixo + 0,0082% ao dia até 365 dias)</span>
-      </label>
-    `,
-    fd => {
-      const totalInst = Math.max(1, parseInt(fd.get('totalInstallments'), 10) || 1);
-      const paidInst = Math.min(totalInst, Math.max(0, parseInt(fd.get('paidInstallments'), 10) || 0));
-      const item = {
-        id: existing ? existing.id : 'neg-' + Date.now(),
-        creditor: String(fd.get('creditor')).trim(),
-        owner: fd.get('owner'),
-        originalAmount: Math.max(0, parseMoney(fd.get('originalAmount'))),
-        negotiatedAmount: Math.max(1, parseMoney(fd.get('negotiatedAmount')) || 1),
-        totalInstallments: totalInst,
-        paidInstallments: paidInst,
-        interestRate: Math.max(0, parseMoney(fd.get('interestRate'))),
-        hasIof: fd.get('hasIof') === 'on',
-        status: paidInst >= totalInst ? 'Quitada' : 'Em andamento'
-      };
-      if (existing) {
-        state.negotiations = state.negotiations.map(n => n.id === existing.id ? item : n);
-      } else {
-        state.negotiations.push(item);
-      }
-      commitAndRender(existing ? 'Negociação atualizada!' : 'Negociação cadastrada!');
-    }
-  );
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  // Recuperação automática do IndexedDB caso localStorage tenha sido limpo pelo navegador
-  try {
-    const hasLocal = Boolean(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY));
-    if (!hasLocal) {
-      loadStateFromIndexedDB(recovered => {
-        if (recovered) {
-          state = recovered;
-          saveState(state);
-          renderAll();
-        }
-      });
-    }
-  } catch (e) {
-    // Ignora
-  }
-
-  // Salva ao sair ou trocar de aba do navegador
-  window.addEventListener('beforeunload', () => saveState(state));
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saveState(state);
-  });
-
-  // Alternar Modo Claro / Modo Escuro
-  document.getElementById('btnToggleTheme')?.addEventListener('click', () => {
-    state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
-    commitAndRender(state.settings.theme === 'dark' ? 'Modo escuro ativado.' : 'Modo claro ativado.');
-  });
-
-  // Filtro de Mês no topo
-  document.getElementById('monthFilter')?.addEventListener('change', e => {
-    state.activeMonth = e.target.value;
-    commitAndRender();
-  });
-
-  document.getElementById('btnPrevMonth')?.addEventListener('click', () => {
-    state.activeMonth = shiftMonthKey(state.activeMonth, -1);
-    commitAndRender();
-  });
-
-  document.getElementById('btnNextMonth')?.addEventListener('click', () => {
-    state.activeMonth = shiftMonthKey(state.activeMonth, 1);
-    commitAndRender();
-  });
-
-  document.querySelectorAll('.profile-pill').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.activeProfile = btn.dataset.profile;
-      commitAndRender();
-    });
-  });
-
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.activeTab = btn.dataset.tab;
-      commitAndRender();
-    });
-  });
-
-  document.querySelectorAll('.strategy-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.settings.strategy = btn.dataset.strategy;
-      commitAndRender();
-    });
-  });
-
-  document.getElementById('btnExportBackup')?.addEventListener('click', () => {
-    exportBackupJson(state);
-    showToast('Backup JSON baixado! Envie para o outro celular.');
-  });
-
-  const inputImport = document.getElementById('inputImportBackup');
-  const btnImport = document.getElementById('btnImportBackup');
-  if (btnImport && inputImport) {
-    btnImport.addEventListener('click', () => inputImport.click());
-    inputImport.addEventListener('change', e => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          state = parseBackupJson(String(ev.target?.result || ''));
-          commitAndRender('Dados importados e salvos com sucesso!');
-        } catch (err) {
-          showToast('Arquivo de backup inválido.');
-        } finally {
-          inputImport.value = '';
-        }
-      };
-      reader.readAsText(file);
-    });
-  }
-
-  const handleReset = () => {
-    openModal(
-      'Zerar Todas as Informações?',
-      `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai apagar todas as receitas, despesas, cartões, compras futuras e negociações para você começar tudo do zero. Deseja continuar?</p>`,
-      () => {
-        const currentTheme = state.settings.theme || 'light';
-        state = {
-          ...getDefaultState(),
-          activeMonth: getDefaultMonthKey(),
-          simulateCuts: false,
-          expenseCategoryFilter: 'all',
-          expensePaymentFilter: 'all',
-          cards: [],
-          incomes: [],
-          expenses: [],
-          negotiations: [],
-          futurePurchases: [],
-          settings: {
-            ...getDefaultState().settings,
-            theme: currentTheme
-          }
-        };
-        commitAndRender('Todas as informações foram zeradas!');
-      }
-    );
-  };
-  document.getElementById('btnResetDemo')?.addEventListener('click', handleReset);
-  document.getElementById('btnResetDemoMobile')?.addEventListener('click', handleReset);
-
-  document.getElementById('btnCloseBanner')?.addEventListener('click', () => {
-    state.bannerDismissed = true;
-    commitAndRender();
-  });
-
-  document.getElementById('toggleSimulateCuts')?.addEventListener('change', e => {
-    state.simulateCuts = e.target.checked;
-    commitAndRender(state.simulateCuts ? 'Simulando cortes recomendados!' : 'Exibindo gastos atuais.');
-  });
-
-  document.getElementById('spendingLimitSlider')?.addEventListener('input', e => {
-    state.settings.spendingLimitPct = parseInt(e.target.value, 10) || 75;
-    saveState(state);
-    renderSaldoTab(state);
-  });
-
-  document.getElementById('investmentGoalInput')?.addEventListener('input', e => {
-    const val = parseMoney(e.target.value);
-    if (Number.isFinite(val) && val >= 25) {
-      state.settings.investmentGoal = val;
-      saveState(state);
-      renderSaldoTab(state);
-      renderComprasTab(state);
-    }
-  });
-
-  document.getElementById('expenseCategoryFilter')?.addEventListener('change', e => {
-    state.expenseCategoryFilter = e.target.value;
-    saveState(state);
-    renderDespesasTab(state);
-    if (window.lucide) lucide.createIcons();
-  });
-
-  document.getElementById('expensePaymentFilter')?.addEventListener('change', e => {
-    state.expensePaymentFilter = e.target.value;
-    saveState(state);
-    renderDespesasTab(state);
-    if (window.lucide) lucide.createIcons();
-  });
-
-  document.getElementById('btnAddIncome')?.addEventListener('click', () => openIncomeModal());
-  document.getElementById('btnAddCard')?.addEventListener('click', () => openCardModal());
-  document.getElementById('btnAddExpense')?.addEventListener('click', () => openExpenseModal());
-  document.getElementById('btnAddExpenseFromMes')?.addEventListener('click', () => openExpenseModal());
-  document.getElementById('btnAddPurchase')?.addEventListener('click', () => openPurchaseModal());
-  document.getElementById('btnAddNegotiation')?.addEventListener('click', () => openNegotiationModal());
-
-  ['simPrincipal', 'simDownPayment', 'simInstallments', 'simRate', 'simHasIof'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener('input', renderSimulator);
-      el.addEventListener('change', renderSimulator);
-    }
-  });
-
-  document.getElementById('btnCloseModal')?.addEventListener('click', closeModal);
-  document.getElementById('modalBackdrop')?.addEventListener('click', e => {
-    if (e.target.id === 'modalBackdrop') closeModal();
-  });
-  document.getElementById('modalForm')?.addEventListener('submit', e => {
-    e.preventDefault();
-    if (currentModalSubmit) {
-      const fd = new FormData(e.target);
-      const fn = currentModalSubmit;
-      closeModal();
-      fn(fd);
-    }
-  });
-
-  document.body.addEventListener('click', e => {
-    const monthBtn = e.target.closest('[data-select-month]');
-    if (monthBtn) {
-      state.activeMonth = monthBtn.dataset.selectMonth;
-      commitAndRender();
-      return;
-    }
-
-    const btn = e.target.closest('[data-action]');
-    if (!btn) return;
-    const action = btn.dataset.action;
-    const id = btn.dataset.id;
-
-    if (action === 'edit-income') {
-      const item = state.incomes.find(i => i.id === id);
-      if (item) openIncomeModal(item);
-    } else if (action === 'delete-income') {
-      state.incomes = state.incomes.filter(i => i.id !== id);
-      commitAndRender('Receita removida.');
-    } else if (action === 'edit-card') {
-      const item = state.cards.find(c => c.id === id);
-      if (item) openCardModal(item);
-    } else if (action === 'delete-card') {
-      state.cards = state.cards.filter(c => c.id !== id);
-      state.expenses = state.expenses.map(x => x.cardId === id ? { ...x, cardId: '' } : x);
-      commitAndRender('Cartão removido.');
-    } else if (action === 'edit-expense') {
-      const item = state.expenses.find(x => x.id === id);
-      if (item) openExpenseModal(item);
-    } else if (action === 'edit-next-invoice') {
-      const item = state.expenses.find(x => x.id === id);
-      if (item) openQuickMonthInvoiceModal(item);
-    } else if (action === 'delete-expense') {
-      state.expenses = state.expenses.filter(x => x.id !== id);
-      commitAndRender('Despesa removida.');
-    } else if (action === 'pay-expense-debt') {
-      state.expenses = state.expenses.map(x =>
-        (x.id === id && x.remainingMonths > 0) ? { ...x, remainingMonths: x.remainingMonths - 1 } : x
-      );
-      commitAndRender('Parcela registrada! Projeção atualizada.');
-    } else if (action === 'edit-purchase') {
-      const item = state.futurePurchases.find(x => x.id === id);
-      if (item) openPurchaseModal(item);
-    } else if (action === 'delete-purchase') {
-      state.futurePurchases = state.futurePurchases.filter(x => x.id !== id);
-      commitAndRender('Compra futura removida.');
-    } else if (action === 'deposit-purchase') {
-      state.futurePurchases = state.futurePurchases.map(x =>
-        x.id === id ? { ...x, saved: Math.min(x.price, x.saved + 100) } : x
-      );
-      commitAndRender('+ R$ 100,00 guardado na meta!');
-    } else if (action === 'edit-negotiation') {
-      const item = state.negotiations.find(x => x.id === id);
-      if (item) openNegotiationModal(item);
-    } else if (action === 'delete-negotiation') {
-      state.negotiations = state.negotiations.filter(x => x.id !== id);
-      commitAndRender('Negociação removida.');
-    } else if (action === 'pay-negotiation') {
-      state.negotiations = state.negotiations.map(x => {
-        if (x.id === id && x.paidInstallments < x.totalInstallments) {
-          const next = x.paidInstallments + 1;
-          return { ...x, paidInstallments: next, status: next >= x.totalInstallments ? 'Quitada' : 'Em andamento' };
-        }
-        return x;
-      });
-      commitAndRender('Parcela do Serasa registrada como paga!');
-    } else if (action === 'settle-negotiation') {
-      state.negotiations = state.negotiations.map(x =>
-        x.id === id ? { ...x, paidInstallments: x.totalInstallments, status: 'Quitada' } : x
-      );
-      commitAndRender('Dívida quitada! Fluxo mensal liberado.');
-    }
-  });
-
-  renderAll();
-});
