@@ -40,15 +40,15 @@ function getDefaultState() {
       { id: 'inc-3', name: 'Renda Extra Casal', owner: 'Casal', amount: 450 }
     ],
     expenses: [
-      { id: 'exp-1', name: 'Aluguel e Condomínio', owner: 'Casal', category: 'Fixa', paymentMethod: 'Pix', cardId: '', amount: 1550, monthlyAmounts: {}, limit: 1600, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-2', name: 'Mercado e Feira', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-sicredi', amount: 1180, monthlyAmounts: {}, limit: 980, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-3', name: 'Cartão Rotativo / Fatura Parcelada', owner: 'Micael', category: 'Dívida', paymentMethod: 'Cartão', cardId: 'card-neon', amount: 920, monthlyAmounts: {}, limit: 0, isDebt: true, remainingMonths: 7, interestRate: 9.8, hasIof: true },
-      { id: 'exp-4', name: 'Delivery e Lazer Fim de Semana', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 640, monthlyAmounts: {}, limit: 300, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-5', name: 'Empréstimo Pessoal Banco', owner: 'Adria', category: 'Dívida', paymentMethod: 'Boleto', cardId: '', amount: 580, monthlyAmounts: {}, limit: 0, isDebt: true, remainingMonths: 4, interestRate: 4.2, hasIof: true },
-      { id: 'exp-6', name: 'Transporte e Combustível', owner: 'Micael', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 480, monthlyAmounts: {}, limit: 450, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-7', name: 'Luz, Água e Internet', owner: 'Casal', category: 'Fixa', paymentMethod: 'Boleto', cardId: '', amount: 460, monthlyAmounts: {}, limit: 480, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-8', name: 'Assinaturas e Apps', owner: 'Adria', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 220, monthlyAmounts: {}, limit: 100, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-9', name: 'Saúde e Farmácia', owner: 'Adria', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 190, monthlyAmounts: {}, limit: 220, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false }
+      { id: 'exp-1', name: 'Aluguel e Condomínio', owner: 'Casal', category: 'Fixa', paymentMethod: 'Pix', cardId: '', amount: 1550, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 1600, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-2', name: 'Mercado e Feira', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-sicredi', amount: 1180, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 980, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-3', name: 'Cartão Rotativo / Fatura Parcelada', owner: 'Micael', category: 'Dívida', paymentMethod: 'Cartão', cardId: 'card-neon', amount: 920, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 0, isDebt: true, remainingMonths: 7, interestRate: 9.8, hasIof: true },
+      { id: 'exp-4', name: 'Delivery e Lazer Fim de Semana', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 640, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 300, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-5', name: 'Empréstimo Pessoal Banco', owner: 'Adria', category: 'Dívida', paymentMethod: 'Boleto', cardId: '', amount: 580, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 0, isDebt: true, remainingMonths: 4, interestRate: 4.2, hasIof: true },
+      { id: 'exp-6', name: 'Transporte e Combustível', owner: 'Micael', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 480, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 450, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-7', name: 'Luz, Água e Internet', owner: 'Casal', category: 'Fixa', paymentMethod: 'Boleto', cardId: '', amount: 460, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 480, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-8', name: 'Assinaturas e Apps', owner: 'Adria', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 220, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 100, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
+      { id: 'exp-9', name: 'Saúde e Farmácia', owner: 'Adria', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 190, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 220, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false }
     ],
     negotiations: [
       {
@@ -110,6 +110,12 @@ function sanitizeMonthlyAmounts(rawObj) {
   return clean;
 }
 
+function sanitizeExcludedMonths(rawArr) {
+  if (!Array.isArray(rawArr)) return [];
+  const valid = rawArr.filter(k => /^\d{4}-\d{2}$/.test(String(k)) && k >= '2027-01' && k <= '2027-12');
+  return Array.from(new Set(valid));
+}
+
 function normalizeState(parsed) {
   const def = getDefaultState();
   if (!parsed || typeof parsed !== 'object') return def;
@@ -124,11 +130,17 @@ function normalizeState(parsed) {
         paymentMethod: 'Pix',
         cardId: '',
         startMonth: '2027-01',
+        endMonth: '',
+        excludedMonths: [],
         monthlyAmounts: {},
         ...e,
         startMonth: (e && /^\d{4}-\d{2}$/.test(String(e.startMonth || '')) && e.startMonth >= '2027-01' && e.startMonth <= '2027-12')
           ? e.startMonth
           : '2027-01',
+        endMonth: (e && /^\d{4}-\d{2}$/.test(String(e.endMonth || '')) && e.endMonth >= '2027-01' && e.endMonth <= '2027-12')
+          ? e.endMonth
+          : '',
+        excludedMonths: sanitizeExcludedMonths(e && e.excludedMonths),
         monthlyAmounts: sanitizeMonthlyAmounts(e && e.monthlyAmounts)
       }))
     : def.expenses;
@@ -252,24 +264,26 @@ function computeCardUsage(card, allExpenses, monthKey) {
   let monthlyCommitted = 0;
   let nextMonthCommitted = 0;
   let totalLimitUsed = 0;
+  let activeCount = 0;
 
   linked.forEach(e => {
     const curVal = getExpenseAmountForMonth(e, activeKey);
     const nextVal = getExpenseAmountForMonth(e, nextKey);
 
+    if (curVal > 0) activeCount += 1;
+
     if (e.isDebt) {
+      const curActive = typeof isExpenseActiveInMonth === 'function' ? isExpenseActiveInMonth(e, activeKey) : (curVal > 0);
+      const nextActive = typeof isExpenseActiveInMonth === 'function' ? isExpenseActiveInMonth(e, nextKey) : (nextVal > 0);
       const curStatus = typeof getDebtStatusForMonth === 'function'
         ? getDebtStatusForMonth(e, activeKey)
         : { isActive: e.remainingMonths > 0, remainingAtMonth: e.remainingMonths };
-      const nextStatus = typeof getDebtStatusForMonth === 'function'
-        ? getDebtStatusForMonth(e, nextKey)
-        : { isActive: e.remainingMonths > 1, remainingAtMonth: Math.max(0, e.remainingMonths - 1) };
 
-      if (curStatus.isActive) {
+      if (curActive && curStatus.isActive) {
         monthlyCommitted += curVal;
         totalLimitUsed += curVal * curStatus.remainingAtMonth;
       }
-      if (nextStatus.isActive) {
+      if (nextActive) {
         nextMonthCommitted += nextVal;
       }
     } else {
@@ -286,7 +300,7 @@ function computeCardUsage(card, allExpenses, monthKey) {
   return {
     activeKey,
     nextKey,
-    linkedCount: linked.length,
+    linkedCount: activeCount,
     monthlyCommitted,
     nextMonthCommitted,
     totalLimitUsed,
