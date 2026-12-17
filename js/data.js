@@ -210,15 +210,21 @@ function loadState() {
   }
 }
 
-function saveState(appState) {
+function saveState(appState, options = {}) {
   try {
     appState.lastSavedAt = new Date().toISOString();
     const serialized = JSON.stringify(appState);
     localStorage.setItem(STORAGE_KEY, serialized);
     saveStateToIndexedDB(appState);
+    if (!options.skipCloud && typeof window.pushStateToCloud === 'function') {
+      window.pushStateToCloud(appState);
+    }
     return true;
   } catch (e) {
     saveStateToIndexedDB(appState);
+    if (!options.skipCloud && typeof window.pushStateToCloud === 'function') {
+      window.pushStateToCloud(appState);
+    }
     return false;
   }
 }
