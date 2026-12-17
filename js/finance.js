@@ -25,7 +25,6 @@ function parseMoney(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   const cleaned = String(value ?? '').trim().replace(/\s+/g, '');
   if (!cleaned) return 0;
-  // Suporta "1.250,50" ou "1250.50" ou "150,50"
   const normalized = cleaned.includes(',') && cleaned.includes('.')
     ? cleaned.replace(/\./g, '').replace(',', '.')
     : cleaned.replace(',', '.');
@@ -43,7 +42,6 @@ function escapeHtml(str) {
 }
 
 function getDefaultMonthKey() {
-  // Sempre inicia em Janeiro/2027 (ignora relógio antigo ou meses de 2026 para trás)
   return MIN_MONTH_KEY;
 }
 
@@ -65,7 +63,6 @@ function shiftMonthKeyRaw(monthKey, offset) {
 }
 
 function shiftMonthKey(monthKey, offset) {
-  // Navegação travada estritamente entre Jan/2027 e Dez/2027
   return clampMonthKey(shiftMonthKeyRaw(clampMonthKey(monthKey), offset));
 }
 
@@ -86,7 +83,6 @@ function formatMonthLabel(monthKey, full = false) {
 }
 
 function getAvailableMonthKeys() {
-  // Lista fixa e exclusiva de Janeiro/2027 a Dezembro/2027 (nunca mostra 2026 para trás)
   const keys = [];
   for (let m = 1; m <= 12; m++) {
     keys.push(`2027-${String(m).padStart(2, '0')}`);
@@ -261,17 +257,12 @@ function computeSnapshot(appState, overrideMonthKey) {
   expenses.forEach(exp => {
     if (!isExpenseActiveInMonth(exp, monthKey)) return;
 
+    const monthVal = getExpenseAmountForMonth(exp, monthKey);
     if (exp.isDebt) {
-      const monthVal = getExpenseAmountForMonth(exp, monthKey);
       debtMonthlyTotal += monthVal;
       monthlyInterestIof += computeExpenseInterestIof(exp, monthKey).monthlyInterestIof;
       return;
     }
-
-    const monthVal = getExpenseAmountForMonth(exp, monthKey);
-    const effectiveAmount = (appState.simulateCuts && exp.limit > 0 && monthVal > exp.limit)
-      ? exp.limit
-      : monthVal;
 
     if (exp.limit > 0 && monthVal > exp.limit) {
       const excess = monthVal - exp.limit;
@@ -280,9 +271,9 @@ function computeSnapshot(appState, overrideMonthKey) {
     }
 
     if (exp.category === 'Fixa') {
-      fixedTotal += effectiveAmount;
+      fixedTotal += monthVal;
     } else {
-      variableTotal += effectiveAmount;
+      variableTotal += monthVal;
     }
   });
 
@@ -338,13 +329,7 @@ function compute12MonthProjection(appState) {
     let outflow = 0;
     expenses.forEach(exp => {
       if (!isExpenseActiveInMonth(exp, monthKey)) return;
-      const monthVal = getExpenseAmountForMonth(exp, monthKey);
-      if (exp.isDebt) {
-        outflow += monthVal;
-      } else {
-        const val = (appState.simulateCuts && exp.limit > 0 && monthVal > exp.limit) ? exp.limit : monthVal;
-        outflow += val;
-      }
+      outflow += getExpenseAmountForMonth(exp, monthKey);
     });
 
     negotiations.forEach(neg => {
