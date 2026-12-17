@@ -95,3 +95,63 @@ html.dark ::-webkit-scrollbar-track {
 html.dark ::-webkit-scrollbar-thumb {
   background: #334155;
 }
+
+/* Cartões estilizados por banco (aba Despesas) */
+.bank-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.15rem;
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.28);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bank-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.36);
+}
+
+.bank-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 42%, transparent 70%);
+  pointer-events: none;
+}
+
+.bank-card::after {
+  content: '';
+  position: absolute;
+  right: -36px;
+  bottom: -48px;
+  width: 150px;
+  height: 150px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.bank-card-light::before {
+  background: radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.1) 45%, transparent 70%);
+}
+
+.bank-card-light::after {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.bank-card-chip {
+  width: 28px;
+  height: 20px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #fde68a 0%, #eab308 55%, #ca8a04 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  position: relative;
+}
+
+.bank-card-chip::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(113, 63, 18, 0.35);
+  border-radius: 2px;
+}
