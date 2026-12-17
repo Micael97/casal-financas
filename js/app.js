@@ -142,12 +142,41 @@ function openIncomeModal(existing = null) {
 }
 
 function openCardModal(existing = null) {
+  const currentBank = existing?.bank || 'auto';
+  const bankOptions = [
+    `<option value="auto" ${currentBank === 'auto' ? 'selected' : ''}>Automático (pelo nome)</option>`,
+    ...(typeof BANK_CARD_THEMES !== 'undefined'
+      ? BANK_CARD_THEMES.map(t => `<option value="${t.id}" ${currentBank === t.id ? 'selected' : ''}>${escapeHtml(t.label)}</option>`)
+      : [])
+  ].join('');
+  const initTheme = typeof resolveCardTheme === 'function'
+    ? resolveCardTheme({ name: existing?.name || '', bank: currentBank })
+    : { label: 'Cartão', mark: '', markClass: 'text-base font-extrabold', tier: 'crédito', gradient: 'linear-gradient(135deg, #334155 0%, #0f172a 100%)', isLight: false };
+
   openModal(
     existing ? 'Editar Cartão' : 'Novo Cartão',
     `
-      <div>
-        <label class="${LABEL_CLS}">Nome do Cartão / Banco</label>
-        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Sicredi, Neon, Mercado Pago..." class="${INPUT_CLS}" />
+      <div id="modalCardPreview" class="bank-card ${initTheme.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3 flex items-center justify-between" style="background: ${initTheme.gradient};">
+        <div class="relative z-10">
+          <span id="modalCardPreviewMark" class="${initTheme.markClass}">${escapeHtml(initTheme.mark || existing?.name || 'Seu Cartão')}</span>
+          <p id="modalCardPreviewSub" class="text-[11px] opacity-80 mt-0.5">${escapeHtml(initTheme.label)}</p>
+        </div>
+        <div class="relative z-10 flex items-center gap-2">
+          <span id="modalCardPreviewTier" class="text-[10px] font-semibold lowercase opacity-80">${escapeHtml(initTheme.tier || 'crédito')}</span>
+          <div class="bank-card-chip" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Nome do Cartão / Banco</label>
+          <input name="name" id="modalCardNameInput" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Nubank, Sicredi, Neon..." class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Visual do Banco</label>
+          <select name="bank" id="modalCardBankSelect" class="${INPUT_CLS}">
+            ${bankOptions}
+          </select>
+        </div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         ${ownerSelectHtml(existing?.owner, state.activeProfile)}
@@ -171,6 +200,7 @@ function openCardModal(existing = null) {
       const item = {
         id: existing ? existing.id : 'card-' + Date.now(),
         name: String(fd.get('name')).trim(),
+        bank: String(fd.get('bank') || 'auto'),
         owner: fd.get('owner'),
         closingDay: Math.min(31, Math.max(1, parseInt(fd.get('closingDay'), 10) || 10)),
         bankLimit: Math.max(0, parseMoney(fd.get('bankLimit'))),
@@ -184,6 +214,26 @@ function openCardModal(existing = null) {
       commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salvo!');
     }
   );
+
+  const updatePreview = () => {
+    if (typeof resolveCardTheme !== 'function') return;
+    const nameVal = document.getElementById('modalCardNameInput')?.value || '';
+    const bankVal = document.getElementById('modalCardBankSelect')?.value || 'auto';
+    const t = resolveCardTheme({ name: nameVal, bank: bankVal });
+    const box = document.getElementById('modalCardPreview');
+    const mark = document.getElementById('modalCardPreviewMark');
+    const sub = document.getElementById('modalCardPreviewSub');
+    const tier = document.getElementById('modalCardPreviewTier');
+    if (!box || !mark || !sub || !tier) return;
+    box.style.background = t.gradient;
+    box.className = `bank-card ${t.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3 flex items-center justify-between`;
+    mark.className = t.markClass;
+    mark.textContent = t.mark || nameVal.trim() || 'Seu Cartão';
+    sub.textContent = t.label;
+    tier.textContent = t.tier || 'crédito';
+  };
+  document.getElementById('modalCardNameInput')?.addEventListener('input', updatePreview);
+  document.getElementById('modalCardBankSelect')?.addEventListener('change', updatePreview);
 }
 
 function openExpenseModal(existing = null) {
