@@ -663,64 +663,110 @@ function renderDespesasTab(appState) {
   } else {
     cardsContainer.innerHTML = cards.map(card => {
       const u = computeCardUsage(card, appState.expenses, activeKey);
+      const theme = typeof resolveCardTheme === 'function' ? resolveCardTheme(card) : {
+        id: 'padrao', label: 'Cartão', mark: '', markClass: 'text-base font-extrabold', tier: 'crédito',
+        dotColor: '#475569', gradient: 'linear-gradient(135deg, #334155 0%, #1e293b 58%, #0f172a 100%)', isLight: false
+      };
+      const isLight = Boolean(theme.isLight);
+      const textMain = isLight ? 'text-slate-900' : 'text-white';
+      const textSub = isLight ? 'text-slate-800/80' : 'text-white/80';
+      const pillCls = isLight
+        ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
+        : 'bg-white/15 border-white/25 text-white';
+      const tileCls = isLight
+        ? 'bg-white/55 border-slate-900/10'
+        : 'bg-black/25 border-white/15';
+      const actionBtnCls = isLight
+        ? 'text-slate-800/80 hover:text-slate-950 hover:bg-slate-900/10'
+        : 'text-white/80 hover:text-white hover:bg-white/15';
+      const trackCls = isLight ? 'bg-slate-900/15' : 'bg-black/30';
+      const barCls = u.isOverBank
+        ? 'bg-rose-400'
+        : u.isOverSafe
+        ? 'bg-amber-300'
+        : (isLight ? 'bg-slate-900' : 'bg-white');
+      const freeValCls = u.isOverBank
+        ? (isLight ? 'text-rose-700' : 'text-rose-200')
+        : (isLight ? 'text-emerald-800' : 'text-emerald-200');
+      const borderAlertCls = u.isOverBank
+        ? 'ring-2 ring-rose-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-950'
+        : u.isOverSafe
+        ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-white dark:ring-offset-slate-950'
+        : 'border border-black/10 dark:border-white/10';
+      const displayMark = theme.mark || card.name;
+      const showCardNameSeparately = theme.mark && card.name.trim().toLowerCase() !== theme.mark.trim().toLowerCase() && card.name.trim().toLowerCase() !== theme.label.trim().toLowerCase();
+
       return `
-        <div class="p-4 rounded-xl border ${u.isOverBank ? 'border-rose-300 dark:border-rose-500/60 bg-rose-50/40 dark:bg-rose-950/25' : u.isOverSafe ? 'border-amber-300 dark:border-amber-500/45 bg-amber-50/40 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70'} flex flex-col justify-between gap-3">
-          <div>
+        <div class="bank-card ${isLight ? 'bank-card-light' : ''} ${borderAlertCls} ${textMain} p-4 flex flex-col justify-between gap-3" style="background: ${theme.gradient};">
+          <div class="relative z-10">
             <div class="flex items-start justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-extrabold text-slate-900 dark:text-slate-100">${escapeHtml(card.name)}</span>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">${escapeHtml(card.owner)}</span>
+                  <span class="${theme.markClass}">${escapeHtml(displayMark)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border backdrop-blur-sm ${pillCls}">${escapeHtml(card.owner)}</span>
                 </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Limite do banco: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(card.bankLimit)}</strong>
+                ${showCardNameSeparately ? `<p class="text-xs font-bold mt-1 truncate ${textMain}">${escapeHtml(card.name)}</p>` : ''}
+                <p class="text-[11px] ${textSub} mt-1">
+                  Limite: <strong class="${textMain}">${formatBRL(card.bankLimit)}</strong>
                   ${card.closingDay ? ` &bull; Fecha dia ${card.closingDay}` : ''}
                 </p>
               </div>
-              <div class="flex items-center gap-1">
-                <button type="button" data-action="edit-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar cartão">
-                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                </button>
-                <button type="button" data-action="delete-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir cartão">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
+              <div class="flex flex-col items-end gap-1.5 shrink-0">
+                <div class="flex items-center gap-1">
+                  <button type="button" data-action="edit-card" data-id="${card.id}" class="p-1 rounded-lg transition-colors ${actionBtnCls}" title="Editar cartão">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" data-action="delete-card" data-id="${card.id}" class="p-1 rounded-lg transition-colors ${actionBtnCls}" title="Excluir cartão">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <div class="flex items-center gap-1.5 opacity-90">
+                  <span class="text-[10px] font-semibold tracking-wide lowercase ${textSub}">${escapeHtml(theme.tier || 'crédito')}</span>
+                  <div class="bank-card-chip" aria-hidden="true"></div>
+                </div>
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5 mt-3 text-xs">
-              <div class="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block text-[10px]">Fatura ${escapeHtml(activeLabel)}</span>
-                <strong class="text-slate-900 dark:text-slate-100 text-xs">${formatBRL(u.monthlyCommitted)}</strong>
+            <div class="grid grid-cols-3 gap-1.5 mt-3.5 text-xs">
+              <div class="rounded-lg p-2 border backdrop-blur-sm ${tileCls}">
+                <span class="${textSub} block text-[10px]">Fatura ${escapeHtml(activeLabel)}</span>
+                <strong class="${textMain} text-xs">${formatBRL(u.monthlyCommitted)}</strong>
               </div>
-              <div class="bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-500/30 rounded-lg p-2">
-                <span class="text-indigo-700 dark:text-indigo-300 block text-[10px]">Próx. ${escapeHtml(nextLabel)}</span>
-                <strong class="text-indigo-900 dark:text-indigo-200 text-xs">${formatBRL(u.nextMonthCommitted)}</strong>
+              <div class="rounded-lg p-2 border backdrop-blur-sm ${tileCls}">
+                <span class="${textSub} block text-[10px]">Próx. ${escapeHtml(nextLabel)}</span>
+                <strong class="${textMain} text-xs">${formatBRL(u.nextMonthCommitted)}</strong>
               </div>
-              <div class="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block text-[10px]">Limite livre</span>
-                <strong class="${u.isOverBank ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'} text-xs">${formatBRL(u.remainingBankLimit)}</strong>
+              <div class="rounded-lg p-2 border backdrop-blur-sm ${tileCls}">
+                <span class="${textSub} block text-[10px]">Limite livre</span>
+                <strong class="${freeValCls} text-xs">${formatBRL(u.remainingBankLimit)}</strong>
               </div>
             </div>
 
-            <div class="mt-2.5">
+            <div class="mt-3">
               <div class="flex justify-between text-[11px] mb-1">
-                <span class="text-slate-500 dark:text-slate-400">Uso do limite total (${u.linkedCount} lanç.)</span>
-                <span class="${u.isOverBank ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-700 dark:text-slate-300 font-semibold'}">${u.bankLimitPct.toFixed(0)}%</span>
+                <span class="${textSub}">Uso do limite (${u.linkedCount} lanç.)</span>
+                <span class="${u.isOverBank ? (isLight ? 'text-rose-700 font-extrabold' : 'text-rose-200 font-extrabold') : `${textMain} font-bold`}">${u.bankLimitPct.toFixed(0)}%</span>
               </div>
-              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-1.5 rounded-full ${u.isOverBank ? 'bg-rose-500' : u.isOverSafe ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${u.bankLimitPct}%"></div>
+              <div class="w-full h-1.5 ${trackCls} rounded-full overflow-hidden">
+                <div class="h-1.5 rounded-full transition-all duration-300 ${barCls}" style="width: ${u.bankLimitPct}%"></div>
               </div>
             </div>
           </div>
 
-          ${card.safeLimit > 0 ? `
-            <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px]">
-              <span class="text-slate-500 dark:text-slate-400">Teto seguro: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(card.safeLimit)}/mês</strong></span>
-              <span class="font-bold ${u.isOverSafe ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}">
+          <div class="relative z-10 pt-2 border-t ${isLight ? 'border-slate-900/15' : 'border-white/20'} flex items-center justify-between gap-2 text-[11px]">
+            ${card.safeLimit > 0 ? `
+              <span class="${textSub}">Teto seguro: <strong class="${textMain}">${formatBRL(card.safeLimit)}/mês</strong></span>
+              <span class="font-bold px-2 py-0.5 rounded-full ${u.isOverSafe ? 'bg-amber-400 text-slate-950' : (isLight ? 'bg-slate-900/10 text-slate-900' : 'bg-white/20 text-white')}">
                 ${u.isOverSafe ? `Passou ${formatBRL(Math.abs(u.remainingSafeLimit))}` : `Folga ${formatBRL(u.remainingSafeLimit)}`}
               </span>
-            </div>
-          ` : ''}
+            ` : `
+              <span class="${textSub}">${escapeHtml(theme.label)}</span>
+              <span class="inline-flex items-center -space-x-1.5" aria-hidden="true">
+                <span class="w-4 h-4 rounded-full bg-[#EB001B]/90"></span>
+                <span class="w-4 h-4 rounded-full bg-[#F79E1B]/90"></span>
+              </span>
+            `}
+          </div>
         </div>
       `;
     }).join('');
@@ -781,7 +827,7 @@ function renderDespesasTab(appState) {
               <span class="text-sm font-bold ${isDebtEnded ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(exp.name)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(exp.owner)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${escapeHtml(methodLabel)}</span>
+              <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${cardObj && typeof resolveCardTheme === 'function' ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${resolveCardTheme(cardObj).dotColor};"></span>` : ''}${escapeHtml(methodLabel)}</span>
               ${isDebtEnded ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">ENCERRADA EM ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>` : ''}
               ${isSingleMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Somente ${escapeHtml(activeLabel)}</span>` : ''}
               ${isDebtFuture ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">INICIA EM ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</span>` : ''}
