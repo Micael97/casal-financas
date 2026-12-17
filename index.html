@@ -14,7 +14,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-03" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-04" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -36,7 +36,7 @@
               <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium leading-snug mt-0.5 space-y-0.5">
                 <div>&bull; Micael &amp; Adria</div>
                 <div>&bull; Foco: Zero Dívidas</div>
-                <div>&bull; Objetivo: R$ 250 - mês Conta Conjunta</div>
+                <div>&bull; Objetivo R$ 250 - mês Conta Conjunta</div>
               </div>
             </div>
           </div>
@@ -123,6 +123,10 @@
           <i data-lucide="calendar-days" class="w-4 h-4"></i>
           <span>Mês</span>
         </button>
+        <button type="button" data-tab="meta" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+          <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+          <span>Meta Conta Conjunta</span>
+        </button>
         <button type="button" data-tab="compras" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
           <i data-lucide="shopping-bag" class="w-4 h-4"></i>
           <span>Compras Futuras</span>
@@ -154,27 +158,21 @@
 
     <!-- ABA 1: SALDO CASAL -->
     <section id="tab-saldo" class="tab-panel space-y-6 fade-in">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
-            <span>Painel Financeiro:</span>
-            <span id="saldoProfileLabel" class="text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded-lg text-base">Casal</span>
-            <span class="active-month-text text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-0.5 rounded-lg text-sm font-bold">Jan/27</span>
-          </h2>
-          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Diagnóstico automático do vermelho para o verde e projeção dos próximos 12 meses.
-          </p>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <label class="inline-flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-xl cursor-pointer hover:border-emerald-400 dark:hover:border-emerald-500 transition shadow-sm">
-            <input id="toggleSimulateCuts" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded" />
-            <span class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">Simular cortes recomendados</span>
-          </label>
-        </div>
+      <div>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+          <span>Painel Financeiro:</span>
+          <span id="saldoProfileLabel" class="text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded-lg text-base">Casal</span>
+          <span class="active-month-text text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-0.5 rounded-lg text-sm font-bold">Jan/27</span>
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          Diagnóstico automático do vermelho para o verde e projeção dos próximos 12 meses.
+        </p>
       </div>
 
+      <!-- KPIs -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="saldoKpiGrid"></div>
 
+      <!-- Maior Prejuízo Financeiro + Receitas -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-5 card-surface p-5 flex flex-col justify-between bg-gradient-to-br from-white to-rose-50/50 dark:from-slate-900 dark:to-rose-950/35 border-rose-200/80 dark:border-rose-500/30">
           <div>
@@ -193,33 +191,46 @@
           </div>
         </div>
 
-        <div class="lg:col-span-7 card-surface p-5">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                Medidas para Sair do Vermelho e Ir para o Verde
-              </h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Passo a passo calculado com os números atuais do painel</p>
+        <div class="lg:col-span-7 card-surface p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <i data-lucide="wallet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  Receitas (<span class="active-profile-text">Casal</span>)
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Salários e rendas extras que entram no mês</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="text-right">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">Total Receitas</span>
+                  <span id="saldoTotalIncome" class="text-base font-bold text-emerald-700 dark:text-emerald-400">R$ 0,00</span>
+                </div>
+                <button id="btnAddIncome" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  <span>Nova Receita</span>
+                </button>
+              </div>
             </div>
-            <span id="redToGreenStatusBadge" class="text-xs font-bold px-2.5 py-1 rounded-full"></span>
+            <div id="incomeList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
           </div>
-          <div id="actionPlanList" class="space-y-2.5"></div>
         </div>
       </div>
 
+      <!-- Gráficos -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-8 card-surface p-5">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
             <div>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Projeção de Saldo e Despesas (Próximos 12 Meses)</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Considera os valores variáveis de cada fatura cadastrada e o acumulado na Conta Conjunta</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Valores exibidos diretamente no gráfico, considerando faturas variáveis e o acumulado na Conta Conjunta</p>
             </div>
             <div id="greenMonthPill" class="text-xs font-semibold px-3 py-1 rounded-full self-start sm:self-auto"></div>
           </div>
-          <div class="relative h-72">
+          <div class="relative h-80">
             <canvas id="projectionChart"></canvas>
           </div>
+          <div id="projectionSummaryStrip" class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
         </div>
 
         <div class="lg:col-span-4 card-surface p-5 flex flex-col">
@@ -234,6 +245,7 @@
         </div>
       </div>
 
+      <!-- Recomendações para Quitar Dívidas + Medidas para Sair do Vermelho -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-6 card-surface p-5">
           <div class="flex items-center justify-between gap-2 mb-3">
@@ -246,62 +258,22 @@
           <div id="payoffRecsList" class="space-y-3"></div>
         </div>
 
-        <div class="lg:col-span-6 card-surface p-5 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="lg:col-span-6 card-surface p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <i data-lucide="gauge" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
-                Limite de Gasto do Casal &amp; Por que Fazer
+                <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                Medidas para Sair do Vermelho e Ir para o Verde
               </h3>
-              <span id="limitPctDisplay" class="text-xs font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-full">75% da receita</span>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Passo a passo calculado com os números atuais do painel</p>
             </div>
-
-            <div class="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 mb-4 space-y-2.5">
-              <div class="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
-                <span>Ajustar teto máximo de gastos mensais:</span>
-                <strong id="limitValueDisplay" class="text-indigo-700 dark:text-indigo-300 text-sm">R$ 0,00</strong>
-              </div>
-              <input id="spendingLimitSlider" type="range" min="50" max="90" step="5" value="75" class="w-full accent-indigo-600 cursor-pointer" />
-              <div class="flex justify-between text-[11px] text-slate-400 dark:text-slate-500">
-                <span>50% (Agressivo)</span>
-                <span>70% (Ideal c/ dívidas)</span>
-                <span>90% (Apertado)</span>
-              </div>
-              <div id="limitComparisonBar" class="pt-1"></div>
-            </div>
-
-            <div class="space-y-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-              <p class="font-semibold text-slate-800 dark:text-slate-100">Por que criar um limite de gasto agora?</p>
-              <ul class="space-y-1.5 list-none">
-                <li class="flex items-start gap-2">
-                  <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
-                  <span><strong>Trava o vazamento invisível:</strong> pequenos gastos em delivery, apps e cartão sem teto consomem exatamente os <strong>R$ 250/mês</strong> que iriam para a conta conjunta.</span>
-                </li>
-                <li class="flex items-start gap-2">
-                  <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
-                  <span><strong>Corta o ciclo de juros e IOF:</strong> quando o gasto estoura a receita, o cartão rotativo e empréstimos cobram juros altos + IOF (até 3,37% no ano), multiplicando a dívida.</span>
-                </li>
-                <li class="flex items-start gap-2">
-                  <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
-                  <span><strong>Alinha Micael e Adria sem brigas:</strong> o limite combina antes quanto cada área pode gastar, dando previsibilidade para sair do vermelho juntos.</span>
-                </li>
-              </ul>
-            </div>
+            <span id="redToGreenStatusBadge" class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0"></span>
           </div>
-
-          <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div class="text-xs text-slate-600 dark:text-slate-300">
-              <strong class="text-slate-900 dark:text-slate-100">Meta de investimento mensal (Conta Conjunta):</strong>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">R$</span>
-              <input id="investmentGoalInput" type="number" min="50" step="25" value="250" class="w-24 px-2.5 py-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/40 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-              <span class="text-xs text-slate-500 dark:text-slate-400">/mês</span>
-            </div>
-          </div>
+          <div id="actionPlanList" class="space-y-2.5"></div>
         </div>
       </div>
 
+      <!-- Tabela Mês a Mês -->
       <div class="card-surface p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div>
@@ -330,30 +302,6 @@
 
     <!-- ABA 2: DESPESAS CASAL -->
     <section id="tab-despesas" class="tab-panel hidden space-y-6 fade-in">
-      <!-- Receitas -->
-      <div class="card-surface p-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <i data-lucide="wallet" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
-              Receitas (<span class="active-profile-text">Casal</span>)
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Salários e rendas extras que entram no mês</p>
-          </div>
-          <div class="flex items-center gap-3">
-            <div class="text-right">
-              <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Total Receitas</span>
-              <span id="despesasTotalIncome" class="text-base font-bold text-emerald-700 dark:text-emerald-400">R$ 0,00</span>
-            </div>
-            <button id="btnAddIncome" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>Nova Receita</span>
-            </button>
-          </div>
-        </div>
-        <div id="incomeList" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
-      </div>
-
       <!-- Cartões do Casal (Sicredi, Neon, Mercado Pago) -->
       <div class="card-surface p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -474,7 +422,83 @@
       </div>
     </section>
 
-    <!-- ABA 4: COMPRAS FUTURAS -->
+    <!-- ABA 4: META CONTA CONJUNTA (LIMITE DE GASTO & POR QUE FAZER) -->
+    <section id="tab-meta" class="tab-panel hidden space-y-6 fade-in">
+      <div>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+          <span>Meta Conta Conjunta:</span>
+          <span class="active-profile-text text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded-lg text-base">Casal</span>
+          <span class="active-month-text text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-0.5 rounded-lg text-sm font-bold">Jan/27</span>
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          Defina o teto de gastos mensais e acompanhe o objetivo de guardar todo mês na conta conjunta.
+        </p>
+      </div>
+
+      <!-- Resumo da Meta -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="metaSummaryGrid"></div>
+
+      <!-- Limite de Gasto do Casal & Por que Fazer -->
+      <div class="card-surface p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <i data-lucide="gauge" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+            Limite de Gasto do Casal &amp; Por que Fazer
+          </h3>
+          <span id="limitPctDisplay" class="text-xs font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-full">75% da receita</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-6 space-y-4">
+            <div class="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span>Ajustar teto máximo de gastos mensais:</span>
+                <strong id="limitValueDisplay" class="text-indigo-700 dark:text-indigo-300 text-sm">R$ 0,00</strong>
+              </div>
+              <input id="spendingLimitSlider" type="range" min="50" max="90" step="5" value="75" class="w-full accent-indigo-600 cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-slate-400 dark:text-slate-500">
+                <span>50% (Agressivo)</span>
+                <span>70% (Ideal c/ dívidas)</span>
+                <span>90% (Apertado)</span>
+              </div>
+              <div id="limitComparisonBar" class="pt-1"></div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="text-xs text-slate-700 dark:text-slate-200">
+                <strong class="text-teal-900 dark:text-teal-200 block text-sm">Meta de investimento mensal (Conta Conjunta)</strong>
+                <span class="text-slate-500 dark:text-slate-400">Valor mensal que o casal quer guardar juntos</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">R$</span>
+                <input id="investmentGoalInput" type="number" min="50" step="25" value="250" class="w-24 px-2.5 py-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-500/40 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <span class="text-xs text-slate-500 dark:text-slate-400">/mês</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            <p class="font-bold text-slate-900 dark:text-slate-100 text-sm">Por que criar um limite de gasto agora?</p>
+            <ul class="space-y-2.5 list-none">
+              <li class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
+                <span><strong>Trava o vazamento invisível:</strong> pequenos gastos em delivery, apps e cartão sem teto consomem exatamente os <strong>R$ 250/mês</strong> que iriam para a conta conjunta.</span>
+              </li>
+              <li class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
+                <span><strong>Corta o ciclo de juros e IOF:</strong> quando o gasto estoura a receita, o cartão rotativo e empréstimos cobram juros altos + IOF (até 3,37% no ano), multiplicando a dívida.</span>
+              </li>
+              <li class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
+                <span><strong>Alinha Micael e Adria sem brigas:</strong> o limite combina antes quanto cada área pode gastar, dando previsibilidade para sair do vermelho juntos.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 5: COMPRAS FUTURAS -->
     <section id="tab-compras" class="tab-panel hidden space-y-6 fade-in">
       <div id="comprasAdvisorAlert" class="rounded-2xl p-4 border flex items-start gap-3"></div>
 
@@ -497,7 +521,7 @@
       <div id="purchasesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- ABA 5: NEGOCIAÇÕES (SERASA) -->
+    <!-- ABA 6: NEGOCIAÇÕES (SERASA) -->
     <section id="tab-negociacoes" class="tab-panel hidden space-y-6 fade-in">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
@@ -614,11 +638,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-03"></script>
-  <script src="js/data.js?v=2027-03"></script>
-  <script src="js/charts.js?v=2027-03"></script>
-  <script src="js/ui.js?v=2027-03"></script>
-  <script src="js/app.js?v=2027-03"></script>
-  <script src="js/firebase.js?v=2027-03"></script>
+  <script src="js/finance.js?v=2027-04"></script>
+  <script src="js/data.js?v=2027-04"></script>
+  <script src="js/charts.js?v=2027-04"></script>
+  <script src="js/ui.js?v=2027-04"></script>
+  <script src="js/app.js?v=2027-04"></script>
+  <script src="js/firebase.js?v=2027-04"></script>
 </body>
 </html>
