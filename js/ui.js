@@ -219,6 +219,7 @@ function updateHeaderAndTabs(appState) {
 
 function renderSaldoTab(appState) {
   const activeKey = appState.activeMonth || getDefaultMonthKey();
+  const activeMonthLabel = formatMonthLabel(activeKey, false);
   const snap = computeSnapshot(appState, activeKey);
   const proj = compute12MonthProjection(appState);
   const { incomes, expenses, negotiations } = getFilteredData(appState);
@@ -356,25 +357,41 @@ function renderSaldoTab(appState) {
     if (incomes.length === 0) {
       incContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 sm:col-span-2">Nenhuma receita cadastrada para ${escapeHtml(appState.activeProfile)}.</p>`;
     } else {
-      incContainer.innerHTML = incomes.map(inc => `
-        <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/25 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(inc.name)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">${escapeHtml(inc.owner)}</span>
+      incContainer.innerHTML = incomes.map(inc => {
+        const isActive = isIncomeActiveInMonth(inc, snap.monthKey);
+        const monthsLabel = formatIncomeMonthsSummary(inc.months);
+        const categoryLabel = inc.category || 'Salário';
+        const cardCls = isActive
+          ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/25'
+          : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 opacity-65';
+        return `
+          <div class="p-3.5 rounded-xl border ${cardCls} flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(inc.name)}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">${escapeHtml(inc.owner)}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300">${escapeHtml(categoryLabel)}</span>
+                ${!isActive ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Fora de ${escapeHtml(activeMonthLabel)}</span>` : ''}
+              </div>
+              <div class="flex items-baseline gap-2 flex-wrap mt-1">
+                <p class="text-base font-extrabold ${isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">${formatBRL(inc.amount)}</p>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                  <i data-lucide="calendar" class="w-3 h-3"></i>
+                  ${escapeHtml(monthsLabel)}
+                </span>
+              </div>
             </div>
-            <p class="text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(inc.amount)}</p>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="edit-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-action="delete-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-action="edit-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar">
-              <i data-lucide="pencil" class="w-4 h-4"></i>
-            </button>
-            <button type="button" data-action="delete-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
   }
 
@@ -709,7 +726,7 @@ function renderDespesasTab(appState) {
     }).join('');
   }
 
-  // 2. Despesas & Dívidas Mensais
+  // 3. Despesas & Dívidas Mensais
   const catFilter = appState.expenseCategoryFilter;
   const payFilter = appState.expensePaymentFilter || 'all';
   const filteredExp = expenses.filter(e => {
