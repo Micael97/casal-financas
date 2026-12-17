@@ -40,9 +40,9 @@ function getDefaultState() {
     },
     cards: getDefaultCards(),
     incomes: [
-      { id: 'inc-1', name: 'Salário Micael', owner: 'Micael', amount: 3400 },
-      { id: 'inc-2', name: 'Salário Adria', owner: 'Adria', amount: 2800 },
-      { id: 'inc-3', name: 'Renda Extra Casal', owner: 'Casal', amount: 450 }
+      { id: 'inc-1', name: 'Salário Micael', owner: 'Micael', category: 'Salário', amount: 3400, months: getAvailableMonthKeys() },
+      { id: 'inc-2', name: 'Salário Adria', owner: 'Adria', category: 'Salário', amount: 2800, months: getAvailableMonthKeys() },
+      { id: 'inc-3', name: 'Renda Extra Casal', owner: 'Casal', category: 'Renda Extra', amount: 450, months: getAvailableMonthKeys() }
     ],
     expenses: [
       { id: 'exp-1', name: 'Aluguel e Condomínio', owner: 'Casal', category: 'Fixa', paymentMethod: 'Pix', cardId: '', amount: 1550, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 1600, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
@@ -120,12 +120,25 @@ function sanitizeExcludedMonths(rawArr) {
   return Array.from(new Set(valid));
 }
 
+function sanitizeIncomeMonths(rawArr) {
+  if (!Array.isArray(rawArr)) return typeof getAvailableMonthKeys === 'function' ? getAvailableMonthKeys() : [];
+  const valid = rawArr.filter(k => /^\d{4}-\d{2}$/.test(String(k)) && k >= '2027-01' && k <= '2027-12');
+  return Array.from(new Set(valid)).sort();
+}
+
 function normalizeState(parsed) {
   const def = getDefaultState();
   if (!parsed || typeof parsed !== 'object') return def;
 
   const cards = Array.isArray(parsed.cards) ? parsed.cards : getDefaultCards();
-  const incomes = Array.isArray(parsed.incomes) ? parsed.incomes : def.incomes;
+  const incomes = Array.isArray(parsed.incomes)
+    ? parsed.incomes.map(i => ({
+        category: 'Salário',
+        ...i,
+        category: (i && i.category) ? String(i.category) : 'Salário',
+        months: sanitizeIncomeMonths(i && i.months)
+      }))
+    : def.incomes;
   const negotiations = Array.isArray(parsed.negotiations) ? parsed.negotiations : def.negotiations;
   const futurePurchases = Array.isArray(parsed.futurePurchases)
     ? parsed.futurePurchases.map(p => ({
