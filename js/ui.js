@@ -208,9 +208,6 @@ function updateHeaderAndTabs(appState) {
   const banner = document.getElementById('demoBanner');
   if (banner) banner.classList.toggle('hidden', appState.bannerDismissed);
 
-  const simCuts = document.getElementById('toggleSimulateCuts');
-  if (simCuts) simCuts.checked = appState.simulateCuts;
-
   const slider = document.getElementById('spendingLimitSlider');
   if (slider) slider.value = appState.settings.spendingLimitPct;
 
@@ -224,7 +221,7 @@ function renderSaldoTab(appState) {
   const activeKey = appState.activeMonth || getDefaultMonthKey();
   const snap = computeSnapshot(appState, activeKey);
   const proj = compute12MonthProjection(appState);
-  const { expenses, negotiations } = getFilteredData(appState);
+  const { incomes, expenses, negotiations } = getFilteredData(appState);
 
   const isPositive = snap.netBalance >= 0;
   const meetsGoal = snap.netBalance >= snap.goal;
@@ -351,6 +348,36 @@ function renderSaldoTab(appState) {
     `;
   }
 
+  // Receitas (ao lado de Maior Prejuízo Financeiro)
+  const totalIncEl = document.getElementById('saldoTotalIncome');
+  if (totalIncEl) totalIncEl.textContent = formatBRL(snap.totalIncome);
+  const incContainer = document.getElementById('incomeList');
+  if (incContainer) {
+    if (incomes.length === 0) {
+      incContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 sm:col-span-2">Nenhuma receita cadastrada para ${escapeHtml(appState.activeProfile)}.</p>`;
+    } else {
+      incContainer.innerHTML = incomes.map(inc => `
+        <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/25 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(inc.name)}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">${escapeHtml(inc.owner)}</span>
+            </div>
+            <p class="text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(inc.amount)}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="edit-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-action="delete-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
   // Plano de Ação Vermelho -> Verde
   const statusBadge = document.getElementById('redToGreenStatusBadge');
   if (meetsGoal) {
@@ -370,7 +397,7 @@ function renderSaldoTab(appState) {
     steps.push({
       color: 'amber',
       title: `Cortar ${formatBRL(snap.potentialCutsTotal)}/mês nos gastos acima do teto`,
-      desc: `Ajuste ${names} para o limite recomendado. Ative o botão "Simular cortes recomendados" acima para ver o saldo virar verde.`
+      desc: `Ajuste ${names} para o limite recomendado na aba Despesas Casal para liberar folga no orçamento.`
     });
   }
   const nearNegs = negotiations
@@ -490,22 +517,32 @@ function renderSaldoTab(appState) {
     `).join('');
   }
 
-  // Limite de Gasto
-  document.getElementById('limitPctDisplay').textContent = `${appState.settings.spendingLimitPct}% da receita`;
-  document.getElementById('limitValueDisplay').textContent = formatBRL(snap.spendingLimitValue);
-  const usedPctOfLimit = snap.spendingLimitValue > 0 ? Math.min(130, (snap.totalOutflow / snap.spendingLimitValue) * 100) : 0;
-  const overLimit = snap.totalOutflow > snap.spendingLimitValue;
-  document.getElementById('limitComparisonBar').innerHTML = `
-    <div class="flex justify-between text-xs mb-1">
-      <span class="text-slate-600 dark:text-slate-400">Gasto (${formatMonthLabel(activeKey, false)}): <strong class="text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</strong></span>
-      <span class="font-bold ${overLimit ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">
-        ${overLimit ? `Excedeu ${formatBRL(snap.totalOutflow - snap.spendingLimitValue)}` : `Dentro do teto (folga ${formatBRL(snap.spendingLimitValue - snap.totalOutflow)})`}
-      </span>
-    </div>
-    <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-      <div class="h-2.5 rounded-full transition-all duration-300 ${overLimit ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${Math.min(100, usedPctOfLimit)}%"></div>
-    </div>
-  `;
+  // Resumo de Valores da Projeção (Próximos 12 Meses)
+  const summaryStrip = document.getElementById('projectionSummaryStrip');
+  if (summaryStrip && proj.rows.length > 0) {
+    const totalOutflow12 = proj.rows.reduce((a, r) => a + r.outflow, 0);
+    const avgBalance12 = proj.rows.reduce((a, r) => a + r.balance, 0) / proj.rows.length;
+    const bestRow = proj.rows.reduce((best, r) => (r.balance > best.balance ? r : best), proj.rows[0]);
+    const finalAcc = proj.rows[proj.rows.length - 1].accumulatedInvestment;
+    summaryStrip.innerHTML = `
+      <div class="p-2.5 rounded-xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-500/25">
+        <span class="block text-[10px] font-semibold uppercase text-rose-700 dark:text-rose-300">Despesas (12m)</span>
+        <strong class="text-xs sm:text-sm font-extrabold text-rose-700 dark:text-rose-400">${formatBRL(totalOutflow12)}</strong>
+      </div>
+      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">
+        <span class="block text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">Saldo Médio/Mês</span>
+        <strong class="text-xs sm:text-sm font-extrabold ${avgBalance12 >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(avgBalance12)}</strong>
+      </div>
+      <div class="p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-500/25">
+        <span class="block text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">Melhor Mês (${escapeHtml(bestRow.label)})</span>
+        <strong class="text-xs sm:text-sm font-extrabold ${bestRow.balance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(bestRow.balance)}</strong>
+      </div>
+      <div class="p-2.5 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-500/25">
+        <span class="block text-[10px] font-semibold uppercase text-teal-700 dark:text-teal-300">Conta Conjunta (12m)</span>
+        <strong class="text-xs sm:text-sm font-extrabold text-teal-800 dark:text-teal-300">${formatBRL(finalAcc)}</strong>
+      </div>
+    `;
+  }
 
   // Projeção Mensal
   const greenPill = document.getElementById('greenMonthPill');
@@ -536,43 +573,69 @@ function renderSaldoTab(appState) {
   renderCharts(snap, proj.rows);
 }
 
+function renderMetaTab(appState) {
+  const activeKey = appState.activeMonth || getDefaultMonthKey();
+  const snap = computeSnapshot(appState, activeKey);
+  const proj = compute12MonthProjection(appState);
+  const finalAcc = proj.rows.length > 0 ? proj.rows[proj.rows.length - 1].accumulatedInvestment : 0;
+  const goalProgress = snap.goal > 0 ? Math.min(100, Math.max(0, (snap.netBalance / snap.goal) * 100)) : 0;
+
+  const summaryEl = document.getElementById('metaSummaryGrid');
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <div class="card-surface p-4 border-teal-200 dark:border-teal-500/35 bg-gradient-to-br from-white to-teal-50/50 dark:from-slate-900 dark:to-teal-950/40">
+        <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">Meta Mensal (${escapeHtml(appState.activeProfile)})</span>
+        <p class="text-2xl font-extrabold text-teal-800 dark:text-teal-300 mt-1">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
+        <div class="w-full bg-teal-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
+          <div class="bg-teal-600 dark:bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${goalProgress.toFixed(0)}%"></div>
+        </div>
+        <p class="text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium">${goalProgress.toFixed(0)}% da meta coberta em ${formatMonthLabel(activeKey, false)}</p>
+      </div>
+      <div class="card-surface p-4">
+        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Teto de Gastos (${appState.settings.spendingLimitPct}% da receita)</span>
+        <p class="text-2xl font-extrabold text-indigo-700 dark:text-indigo-300 mt-1">${formatBRL(snap.spendingLimitValue)}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Gasto atual: <strong>${formatBRL(snap.totalOutflow)}</strong></p>
+      </div>
+      <div class="card-surface p-4">
+        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Acumulado Estimado (12 Meses)</span>
+        <p class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(finalAcc)}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${proj.firstGreenMonth ? `Meta atingida a partir de ${proj.firstGreenMonth}` : 'Ajuste gastos para começar a acumular'}</p>
+      </div>
+    `;
+  }
+
+  const pctEl = document.getElementById('limitPctDisplay');
+  const valEl = document.getElementById('limitValueDisplay');
+  const barEl = document.getElementById('limitComparisonBar');
+  if (pctEl) pctEl.textContent = `${appState.settings.spendingLimitPct}% da receita`;
+  if (valEl) valEl.textContent = formatBRL(snap.spendingLimitValue);
+
+  if (barEl) {
+    const usedPctOfLimit = snap.spendingLimitValue > 0 ? Math.min(130, (snap.totalOutflow / snap.spendingLimitValue) * 100) : 0;
+    const overLimit = snap.totalOutflow > snap.spendingLimitValue;
+    barEl.innerHTML = `
+      <div class="flex justify-between text-xs mb-1">
+        <span class="text-slate-600 dark:text-slate-400">Gasto (${formatMonthLabel(activeKey, false)}): <strong class="text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</strong></span>
+        <span class="font-bold ${overLimit ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">
+          ${overLimit ? `Excedeu ${formatBRL(snap.totalOutflow - snap.spendingLimitValue)}` : `Dentro do teto (folga ${formatBRL(snap.spendingLimitValue - snap.totalOutflow)})`}
+        </span>
+      </div>
+      <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+        <div class="h-2.5 rounded-full transition-all duration-300 ${overLimit ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${Math.min(100, usedPctOfLimit)}%"></div>
+      </div>
+    `;
+  }
+}
+
 function renderDespesasTab(appState) {
   const activeKey = appState.activeMonth || getDefaultMonthKey();
   const nextKey = shiftMonthKey(activeKey, 1);
   const activeLabel = formatMonthLabel(activeKey, false);
   const nextLabel = formatMonthLabel(nextKey, false);
 
-  const { incomes, expenses, cards } = getFilteredData(appState);
-  const totalIncome = incomes.reduce((a, b) => a + b.amount, 0);
-  document.getElementById('despesasTotalIncome').textContent = formatBRL(totalIncome);
+  const { expenses, cards } = getFilteredData(appState);
 
-  // 1. Receitas
-  const incContainer = document.getElementById('incomeList');
-  if (incomes.length === 0) {
-    incContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 col-span-3">Nenhuma receita cadastrada para ${escapeHtml(appState.activeProfile)}.</p>`;
-  } else {
-    incContainer.innerHTML = incomes.map(inc => `
-      <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/25 flex items-center justify-between gap-2">
-        <div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(inc.name)}</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">${escapeHtml(inc.owner)}</span>
-          </div>
-          <p class="text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(inc.amount)}</p>
-        </div>
-        <div class="flex items-center gap-1">
-          <button type="button" data-action="edit-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar">
-            <i data-lucide="pencil" class="w-4 h-4"></i>
-          </button>
-          <button type="button" data-action="delete-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  // 2. Cartões do Casal (com Fatura do Mês + Próxima Fatura)
+  // 1. Cartões do Casal (com Fatura do Mês + Próxima Fatura)
   const cardsContainer = document.getElementById('cardsGrid');
   const totalBankLimit = cards.reduce((a, c) => a + c.bankLimit, 0);
   const totalCardsBadge = document.getElementById('cardsTotalLimitBadge');
@@ -646,7 +709,7 @@ function renderDespesasTab(appState) {
     }).join('');
   }
 
-  // 3. Despesas & Dívidas Mensais
+  // 2. Despesas & Dívidas Mensais
   const catFilter = appState.expenseCategoryFilter;
   const payFilter = appState.expensePaymentFilter || 'all';
   const filteredExp = expenses.filter(e => {
@@ -1162,7 +1225,7 @@ function renderNegociacoesTab(appState) {
 
             ${m.isNearPayoff ? `
               <p class="text-xs text-amber-900 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2">
-                <strong>Dica do Conselheiro:</strong> Falta muito pouco (${m.remainingInstallments}x de ${formatBRL(m.installment)}). Tente quitar à vista no portal do Serasa para pedir abatimento dos juros proporcionais e liberar <strong class="text-emerald-800 dark:text-emerald-300">${formatBRL(m.installment)}/mês</strong> imediatamente para a próxima dívida ou para os R$ 250 da conta conjunta!
+                <strong>Dica:</strong> Falta muito pouco (${m.remainingInstallments}x de ${formatBRL(m.installment)}). Tente quitar à vista no portal do Serasa para pedir abatimento dos juros proporcionais e liberar <strong class="text-emerald-800 dark:text-emerald-300">${formatBRL(m.installment)}/mês</strong> imediatamente para a próxima dívida ou para os R$ 250 da conta conjunta!
               </p>
             ` : ''}
           </div>
@@ -1235,7 +1298,7 @@ function renderSimulator() {
       </div>
     </div>
     <div class="p-2.5 rounded-lg text-[11px] leading-snug ${pctExtra > 25 ? 'bg-rose-500/20 text-rose-200 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-200 border border-emerald-500/30'}">
-      <strong>Conselheiro:</strong> ${verdict}
+      <strong>Análise:</strong> ${verdict}
     </div>
   `;
 }
