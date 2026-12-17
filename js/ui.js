@@ -197,6 +197,7 @@ function renderSaldoTab(appState) {
   // Maior Prejuízo Financeiro
   const lossCandidates = [];
   expenses.forEach(exp => {
+    if (!isExpenseActiveInMonth(exp, activeKey)) return;
     const val = getExpenseAmountForMonth(exp, activeKey);
     const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
     if (exp.isDebt && debtStatus.isActive) {
@@ -306,7 +307,7 @@ function renderSaldoTab(appState) {
   }
 
   const highInterestDebt = expenses
-    .filter(e => e.isDebt && getDebtStatusForMonth(e, activeKey).isActive)
+    .filter(e => e.isDebt && isExpenseActiveInMonth(e, activeKey))
     .sort((a, b) => b.interestRate - a.interestRate)[0];
   if (highInterestDebt) {
     steps.push({
@@ -358,7 +359,7 @@ function renderSaldoTab(appState) {
     }
   });
   expenses.forEach(exp => {
-    if (exp.isDebt) {
+    if (exp.isDebt && isExpenseActiveInMonth(exp, activeKey)) {
       const st = getDebtStatusForMonth(exp, activeKey);
       if (st.isActive) {
         const val = getExpenseAmountForMonth(exp, activeKey);
@@ -568,6 +569,8 @@ function renderDespesasTab(appState) {
   const catFilter = appState.expenseCategoryFilter;
   const payFilter = appState.expensePaymentFilter || 'all';
   const filteredExp = expenses.filter(e => {
+    if (Array.isArray(e.excludedMonths) && e.excludedMonths.includes(activeKey)) return false;
+    if (!e.isDebt && !isExpenseActiveInMonth(e, activeKey)) return false;
     const okCat = catFilter === 'all' || e.category === catFilter;
     const okPay = payFilter === 'all' || (e.paymentMethod || 'Pix') === payFilter;
     return okCat && okPay;
@@ -589,7 +592,8 @@ function renderDespesasTab(appState) {
       const isDebtFuture = Boolean(exp.isDebt && debtStatus.isBeforeStart);
       const curVal = getExpenseAmountForMonth(exp, activeKey);
       const nextVal = getExpenseAmountForMonth(exp, nextKey);
-      const hasDiffNext = !isDebtEnded && Math.abs(nextVal - curVal) >= 0.01;
+      const isSingleMonth = !exp.isDebt && exp.startMonth && exp.endMonth && exp.startMonth === exp.endMonth;
+      const hasDiffNext = !isDebtEnded && !isSingleMonth && Math.abs(nextVal - curVal) >= 0.01;
       const isOver = !exp.isDebt && exp.limit > 0 && curVal > exp.limit;
       const pct = (!exp.isDebt && exp.limit > 0) ? Math.min(100, (curVal / exp.limit) * 100) : 0;
       const debtInfo = exp.isDebt ? computeExpenseInterestIof(exp, activeKey) : null;
@@ -618,6 +622,7 @@ function renderDespesasTab(appState) {
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${escapeHtml(methodLabel)}</span>
               ${isDebtEnded ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">ENCERRADA EM ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>` : ''}
+              ${isSingleMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Somente ${escapeHtml(activeLabel)}</span>` : ''}
               ${isDebtFuture ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">INICIA EM ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</span>` : ''}
               ${hasDiffNext ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35">Próx. ${escapeHtml(nextLabel)}: ${formatBRL(nextVal)}</span>` : ''}
               ${isOver ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(curVal - exp.limit)})</span>` : ''}
@@ -784,10 +789,13 @@ function renderMesTab(appState) {
   // Tabela de despesas/faturas por mês
   const tableEl = document.getElementById('mesExpensesTable');
   if (tableEl) {
-    if (expenses.length === 0) {
-      tableEl.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma despesa cadastrada neste perfil.</td></tr>`;
+    const visibleMesExpenses = expenses.filter(exp =>
+      isExpenseActiveInMonth(exp, activeKey) || isExpenseActiveInMonth(exp, nextKey)
+    );
+    if (visibleMesExpenses.length === 0) {
+      tableEl.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma despesa ativa neste mês ou no próximo.</td></tr>`;
     } else {
-      tableEl.innerHTML = expenses.map(exp => {
+      tableEl.innerHTML = visibleMesExpenses.map(exp => {
         const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
         const curVal = getExpenseAmountForMonth(exp, activeKey);
         const nextVal = getExpenseAmountForMonth(exp, nextKey);
@@ -826,6 +834,9 @@ function renderMesTab(appState) {
               </button>
               <button type="button" data-action="edit-expense" data-id="${exp.id}" class="ml-1 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle" title="Editar despesa">
                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="ml-0.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle" title="Excluir despesa">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </td>
           </tr>
