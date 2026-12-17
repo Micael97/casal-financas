@@ -139,19 +139,39 @@ html.dark ::-webkit-scrollbar-thumb {
 }
 
 .bank-card-chip {
-  width: 28px;
-  height: 20px;
+  width: 30px;
+  height: 22px;
   border-radius: 5px;
-  background: linear-gradient(135deg, #fde68a 0%, #eab308 55%, #ca8a04 100%);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  background: linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 48%, #94a3b8 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 1px 2px rgba(0, 0, 0, 0.25);
   position: relative;
+  flex-shrink: 0;
+}
+
+.bank-card-chip::before {
+  content: '';
+  position: absolute;
+  inset: 5px 3px;
+  border-top: 1px solid rgba(51, 65, 85, 0.35);
+  border-bottom: 1px solid rgba(51, 65, 85, 0.35);
 }
 
 .bank-card-chip::after {
   content: '';
   position: absolute;
-  inset: 4px;
-  border: 1px solid rgba(113, 63, 18, 0.35);
-  border-radius: 2px;
+  top: 2px;
+  bottom: 2px;
+  left: 9px;
+  right: 9px;
+  border-left: 1px solid rgba(51, 65, 85, 0.35);
+  border-right: 1px solid rgba(51, 65, 85, 0.35);
+}
+
+.bank-card-watermark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
 }
