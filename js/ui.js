@@ -1,1139 +1,927 @@
 /* ==========================================================================
-   js/ui.js — Renderização Modo Claro + Escuro das abas, Filtro de Mês, Faturas e Modais
+   js/app.js — Inicialização, eventos, modal polido de despesas e exclusão por mês
    ========================================================================== */
 
-let currentModalSubmit = null;
-let toastTimer = null;
+let state = loadState();
 
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  const txt = document.getElementById('toastText');
-  if (!t || !txt) return;
-  txt.textContent = msg;
-  t.classList.remove('hidden');
-  t.classList.add('flex');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    t.classList.add('hidden');
-    t.classList.remove('flex');
-  }, 2600);
+window.getAppState = () => state;
+window.applyRemoteState = remoteState => {
+  const currentTheme = state?.settings?.theme || 'light';
+  state = normalizeState(remoteState);
+  if (!remoteState?.settings?.theme) state.settings.theme = currentTheme;
+  saveState(state, { skipCloud: true });
+  renderAll();
+};
+
+function commitAndRender(toastMsg) {
+  // Salva ANTES de renderizar para nunca perder alterações
+  saveState(state);
+  renderAll();
+  if (toastMsg) showToast(toastMsg);
 }
 
-function applyTheme(theme) {
-  const isDark = theme === 'dark';
-  document.documentElement.classList.toggle('dark', isDark);
-  const label = document.getElementById('themeToggleLabel');
-  const icon = document.getElementById('themeToggleIcon');
-  if (label) label.textContent = isDark ? 'Claro' : 'Escuro';
-  if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
-}
-
-function openModal(title, fieldsHtml, onSubmit) {
-  document.getElementById('modalTitle').textContent = title;
-  const form = document.getElementById('modalForm');
-  form.innerHTML = fieldsHtml + `
-    <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-      <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold">Cancelar</button>
-      <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 hover:bg-slate-800 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm">Salvar</button>
-    </div>
-  `;
-  currentModalSubmit = onSubmit;
-  const backdrop = document.getElementById('modalBackdrop');
-  backdrop.classList.remove('hidden');
-  backdrop.classList.add('flex');
-  document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+function renderAll() {
+  updateHeaderAndTabs(state);
+  renderSaldoTab(state);
+  renderDespesasTab(state);
+  renderMesTab(state);
+  renderComprasTab(state);
+  renderNegociacoesTab(state);
+  renderSimulator();
   if (window.lucide) lucide.createIcons();
 }
 
-function closeModal() {
-  const backdrop = document.getElementById('modalBackdrop');
-  backdrop.classList.add('hidden');
-  backdrop.classList.remove('flex');
-  currentModalSubmit = null;
+const INPUT_CLS = 'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm';
+const LABEL_CLS = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
+
+function openIncomeModal(existing = null) {
+  openModal(
+    existing ? 'Editar Receita' : 'Nova Receita',
+    `
+      <div>
+        <label class="${LABEL_CLS}">Descrição</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Salário, Freelance..." class="${INPUT_CLS}" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Valor Mensal (R$)</label>
+          <input name="amount" type="text" inputmode="decimal" required value="${existing?.amount ?? ''}" placeholder="0,00" class="${INPUT_CLS}" />
+        </div>
+      </div>
+    `,
+    fd => {
+      const item = {
+        id: existing ? existing.id : 'inc-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        owner: fd.get('owner'),
+        amount: Math.max(0, parseMoney(fd.get('amount')))
+      };
+      if (existing) {
+        state.incomes = state.incomes.map(i => i.id === existing.id ? item : i);
+      } else {
+        state.incomes.push(item);
+      }
+      commitAndRender(existing ? 'Receita atualizada e salva!' : 'Receita adicionada e salva!');
+    }
+  );
 }
 
-function ownerSelectHtml(selected, activeProfile) {
-  const def = selected || activeProfile;
-  return `
-    <div>
-      <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Responsável / Perfil</label>
-      <select name="owner" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
-        <option value="Casal" ${def === 'Casal' ? 'selected' : ''}>Casal</option>
-        <option value="Micael" ${def === 'Micael' ? 'selected' : ''}>Micael</option>
-        <option value="Adria" ${def === 'Adria' ? 'selected' : ''}>Adria</option>
-      </select>
-    </div>
-  `;
+function openCardModal(existing = null) {
+  openModal(
+    existing ? 'Editar Cartão' : 'Novo Cartão',
+    `
+      <div>
+        <label class="${LABEL_CLS}">Nome do Cartão / Banco</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Sicredi, Neon, Mercado Pago..." class="${INPUT_CLS}" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Dia de Fechamento</label>
+          <input name="closingDay" type="number" min="1" max="31" value="${existing?.closingDay ?? 10}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Limite do Banco (R$)</label>
+          <input name="bankLimit" type="text" inputmode="decimal" required value="${existing?.bankLimit ?? ''}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Teto Seguro Casal (R$/mês)</label>
+          <input name="safeLimit" type="text" inputmode="decimal" value="${existing?.safeLimit ?? 0}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+    `,
+    fd => {
+      const item = {
+        id: existing ? existing.id : 'card-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        owner: fd.get('owner'),
+        closingDay: Math.min(31, Math.max(1, parseInt(fd.get('closingDay'), 10) || 10)),
+        bankLimit: Math.max(0, parseMoney(fd.get('bankLimit'))),
+        safeLimit: Math.max(0, parseMoney(fd.get('safeLimit')))
+      };
+      if (existing) {
+        state.cards = state.cards.map(c => c.id === existing.id ? item : c);
+      } else {
+        state.cards.push(item);
+      }
+      commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salvo!');
+    }
+  );
 }
 
-function updateHeaderAndTabs(appState) {
-  applyTheme(appState.settings.theme || 'light');
-
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
+function openExpenseModal(existing = null) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
   const nextKey = shiftMonthKey(activeKey, 1);
   const activeLabel = formatMonthLabel(activeKey, false);
-  const nextLabel = formatMonthLabel(nextKey, false);
+  const cat = existing?.category || 'Variável';
+  const method = existing?.paymentMethod || 'Pix';
+  const selectedCardId = existing?.cardId || (state.cards[0]?.id || '');
 
-  // Popular filtro de mês no topo
-  const monthSelect = document.getElementById('monthFilter');
-  if (monthSelect) {
-    const keys = getAvailableMonthKeys(activeKey);
-    monthSelect.innerHTML = keys.map(mk =>
-      `<option value="${mk}" ${mk === activeKey ? 'selected' : ''} class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">${formatMonthLabel(mk, false)}</option>`
-    ).join('');
-    monthSelect.value = activeKey;
+  const isExistingSingleMonth = Boolean(
+    existing && !existing.isDebt && existing.startMonth && existing.endMonth && existing.startMonth === existing.endMonth
+  );
+  // Para nova despesa Variável, o padrão é "Somente neste mês" (evita repetir sem querer nos meses seguintes)
+  const defaultRecurrence = existing
+    ? (isExistingSingleMonth ? 'once' : 'monthly')
+    : (cat === 'Fixa' ? 'monthly' : 'once');
+
+  const currentMonthValue = existing ? getExpenseAmountForMonth(existing, activeKey) : '';
+  const existingNextOverride = (existing?.monthlyAmounts && Object.prototype.hasOwnProperty.call(existing.monthlyAmounts, nextKey))
+    ? existing.monthlyAmounts[nextKey]
+    : '';
+
+  const cardOptions = (state.cards || []).map(c =>
+    `<option value="${c.id}" ${c.id === selectedCardId ? 'selected' : ''}>${escapeHtml(c.name)} (Limite ${formatBRL(c.bankLimit)})</option>`
+  ).join('');
+
+  const monthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === nextKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
+  const debtStartMonth = existing?.startMonth || activeKey;
+  const startMonthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === debtStartMonth ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
+  const hasAdvancedValues = Boolean((existing?.limit || 0) > 0 || existingNextOverride !== '');
+
+  openModal(
+    existing ? `Editar Despesa (${activeLabel})` : `Nova Despesa (${activeLabel})`,
+    `
+      <div>
+        <label class="${LABEL_CLS}">Descrição</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Academia, Fatura Sicredi, Mercado..." class="${INPUT_CLS}" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Valor em ${escapeHtml(activeLabel)} (R$)</label>
+          <input name="amount" type="text" inputmode="decimal" required value="${currentMonthValue}" placeholder="Ex: 150,00" class="${INPUT_CLS}" />
+        </div>
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Tipo / Categoria</label>
+          <select name="category" id="modalExpCategory" class="${INPUT_CLS}">
+            <option value="Variável" ${cat === 'Variável' ? 'selected' : ''}>Variável / Avulsa</option>
+            <option value="Fixa" ${cat === 'Fixa' ? 'selected' : ''}>Fixa (Todo mês)</option>
+            <option value="Dívida" ${cat === 'Dívida' ? 'selected' : ''}>Dívida Parcelada</option>
+          </select>
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Forma de Pagamento</label>
+          <select name="paymentMethod" id="modalPaymentMethod" class="${INPUT_CLS}">
+            <option value="Pix" ${method === 'Pix' ? 'selected' : ''}>Pix</option>
+            <option value="Cartão" ${method === 'Cartão' ? 'selected' : ''}>Cartão</option>
+            <option value="Boleto" ${method === 'Boleto' ? 'selected' : ''}>Boleto</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="modalCardWrapper" class="${method === 'Cartão' ? '' : 'hidden'}">
+        <label class="${LABEL_CLS}">Qual Cartão?</label>
+        <select name="cardId" class="${INPUT_CLS}">
+          <option value="">Outro / Não vinculado</option>
+          ${cardOptions}
+        </select>
+      </div>
+
+      <!-- Recorrência (só aparece para Fixa ou Variável) -->
+      <div id="modalRecurrenceBox" class="${cat === 'Dívida' ? 'hidden' : ''} p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Repetição nos meses de 2027:</p>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input type="radio" name="recurrence" value="once" ${defaultRecurrence === 'once' ? 'checked' : ''} class="accent-emerald-500" />
+            <span>Somente ${escapeHtml(activeLabel)}</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input type="radio" name="recurrence" value="monthly" ${defaultRecurrence === 'monthly' ? 'checked' : ''} class="accent-emerald-500" />
+            <span>Todo mês (${escapeHtml(activeLabel)}+)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Dívida Parcelada (só aparece quando escolher Dívida Parcelada) -->
+      <div id="modalDebtBox" class="${cat === 'Dívida' ? '' : 'hidden'} p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-500/30 space-y-3">
+        <p class="text-xs font-bold text-amber-900 dark:text-amber-200">Detalhes da Dívida Parcelada (encerra automaticamente):</p>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mês de Início</label>
+            <select name="startMonth" class="${INPUT_CLS}">
+              ${startMonthOptions}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Parcelas</label>
+            <input name="remainingMonths" id="modalRemainingMonths" type="number" min="1" max="120" value="${existing?.isDebt ? (existing.remainingMonths || 1) : 1}" class="${INPUT_CLS}" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Juros (% a.m.)</label>
+            <input name="interestRate" type="text" inputmode="decimal" value="${existing?.interestRate ?? 0}" class="${INPUT_CLS}" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+          <input name="hasIof" type="checkbox" ${existing?.hasIof ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 rounded" />
+          <span>Incide IOF (0,38% + 0,0082% ao dia)</span>
+        </label>
+      </div>
+
+      <!-- Opções Avançadas (recolhido para manter a tela limpa) -->
+      <details ${hasAdvancedValues ? 'open' : ''} class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-3 py-2.5">
+        <summary class="text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer select-none">
+          Opções avançadas (Limite ideal / Valor diferente em outro mês)
+        </summary>
+        <div class="mt-3 space-y-3">
+          <div>
+            <label class="${LABEL_CLS}">Limite Ideal / Teto Mensal (R$, 0 = sem teto)</label>
+            <input name="limit" type="text" inputmode="decimal" value="${existing?.limit ?? 0}" class="${INPUT_CLS}" />
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-500/30 space-y-2">
+            <p class="text-[11px] font-bold text-indigo-900 dark:text-indigo-200">Definir valor diferente em outro mês (opcional):</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-medium text-indigo-800 dark:text-indigo-300 mb-1">Mês</label>
+                <select name="nextInvoiceMonth" id="modalNextInvoiceMonth" class="${INPUT_CLS}">
+                  ${monthOptions}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-indigo-800 dark:text-indigo-300 mb-1">Valor (R$)</label>
+                <input name="nextInvoiceAmount" id="modalNextInvoiceAmount" type="text" inputmode="decimal" value="${existingNextOverride}" placeholder="Ex: 300,00" class="${INPUT_CLS}" />
+              </div>
+            </div>
+          </div>
+
+          ${existing ? `
+            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input name="applyAsDefault" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+              <span>Usar este valor como padrão nos outros meses</span>
+            </label>
+          ` : ''}
+        </div>
+      </details>
+    `,
+    fd => {
+      const category = String(fd.get('category') || 'Variável');
+      const paymentMethod = String(fd.get('paymentMethod') || 'Pix');
+      const cardId = paymentMethod === 'Cartão' ? String(fd.get('cardId') || '') : '';
+      const isDebt = category === 'Dívida';
+      const recurrence = String(fd.get('recurrence') || (category === 'Fixa' ? 'monthly' : 'once'));
+      const rem = Math.max(1, parseInt(fd.get('remainingMonths'), 10) || 1);
+
+      const currentVal = Math.max(0, parseMoney(fd.get('amount')));
+      const applyAsDefault = !existing || fd.get('applyAsDefault') === 'on';
+
+      const monthlyAmounts = { ...(existing?.monthlyAmounts || {}) };
+      monthlyAmounts[activeKey] = currentVal;
+
+      const nextMonthChosen = String(fd.get('nextInvoiceMonth') || '');
+      const nextAmountRaw = String(fd.get('nextInvoiceAmount') ?? '').trim();
+      let hasExplicitNextMonth = false;
+      if (nextMonthChosen && nextAmountRaw !== '') {
+        monthlyAmounts[nextMonthChosen] = Math.max(0, parseMoney(nextAmountRaw));
+        hasExplicitNextMonth = true;
+      }
+
+      const baseAmount = applyAsDefault ? currentVal : (existing?.amount ?? currentVal);
+
+      // Define início e fim conforme a escolha do usuário
+      let startMonth = existing?.startMonth || activeKey;
+      let endMonth = existing?.endMonth || '';
+
+      if (isDebt) {
+        startMonth = clampMonthKey(fd.get('startMonth') || activeKey);
+        endMonth = '';
+      } else if (recurrence === 'once') {
+        startMonth = activeKey;
+        endMonth = hasExplicitNextMonth && nextMonthChosen > activeKey ? nextMonthChosen : activeKey;
+      } else {
+        // Todo mês a partir do mês atual (ou mantém o startMonth original se já existia)
+        startMonth = existing ? (existing.startMonth || '2027-01') : activeKey;
+        // Se estava marcada como única antes e mudou para "Todo mês", limpa o endMonth
+        if (isExistingSingleMonth) endMonth = '';
+      }
+
+      // Garante que o mês atual não fique preso em excludedMonths ao salvar/editar
+      const excludedMonths = (existing?.excludedMonths || []).filter(m => m !== activeKey);
+
+      const item = {
+        id: existing ? existing.id : 'exp-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        owner: fd.get('owner'),
+        category,
+        paymentMethod,
+        cardId,
+        amount: baseAmount,
+        monthlyAmounts,
+        excludedMonths,
+        limit: Math.max(0, parseMoney(fd.get('limit'))),
+        isDebt,
+        startMonth,
+        endMonth,
+        remainingMonths: isDebt ? rem : 0,
+        interestRate: isDebt ? Math.max(0, parseMoney(fd.get('interestRate'))) : 0,
+        hasIof: isDebt ? fd.get('hasIof') === 'on' : false
+      };
+
+      if (existing) {
+        state.expenses = state.expenses.map(e => e.id === existing.id ? item : e);
+      } else {
+        state.expenses.push(item);
+      }
+      commitAndRender(existing ? 'Despesa atualizada e salva!' : 'Despesa adicionada e salva!');
+    }
+  );
+
+  // Mostrar/ocultar seletor de cartão
+  const pmSel = document.getElementById('modalPaymentMethod');
+  const cardWrap = document.getElementById('modalCardWrapper');
+  if (pmSel && cardWrap) {
+    pmSel.addEventListener('change', () => {
+      cardWrap.classList.toggle('hidden', pmSel.value !== 'Cartão');
+    });
   }
 
-  document.querySelectorAll('.active-month-text').forEach(el => {
-    el.textContent = activeLabel;
+  // Alternar blocos visíveis conforme Categoria (Fixa / Variável / Dívida)
+  const catSel = document.getElementById('modalExpCategory');
+  const debtBox = document.getElementById('modalDebtBox');
+  const recBox = document.getElementById('modalRecurrenceBox');
+  if (catSel && debtBox && recBox) {
+    catSel.addEventListener('change', () => {
+      const isDebtCat = catSel.value === 'Dívida';
+      debtBox.classList.toggle('hidden', !isDebtCat);
+      recBox.classList.toggle('hidden', isDebtCat);
+      if (!existing && !isDebtCat) {
+        const targetVal = catSel.value === 'Fixa' ? 'monthly' : 'once';
+        const radio = document.querySelector(`input[name="recurrence"][value="${targetVal}"]`);
+        if (radio) radio.checked = true;
+      }
+    });
+  }
+
+  // Ao trocar o mês da próxima fatura no modal, carregar valor já salvo daquele mês
+  const nextMonthSel = document.getElementById('modalNextInvoiceMonth');
+  const nextAmtInput = document.getElementById('modalNextInvoiceAmount');
+  if (nextMonthSel && nextAmtInput && existing) {
+    nextMonthSel.addEventListener('change', () => {
+      const mk = nextMonthSel.value;
+      if (existing.monthlyAmounts && Object.prototype.hasOwnProperty.call(existing.monthlyAmounts, mk)) {
+        nextAmtInput.value = existing.monthlyAmounts[mk];
+      } else {
+        nextAmtInput.value = '';
+      }
+    });
+  }
+}
+
+function openDeleteExpenseModal(expense) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
+  const activeLabel = formatMonthLabel(activeKey, false);
+  const fullLabel = formatMonthLabel(activeKey, true);
+
+  openModal(
+    `Excluir "${expense.name}"`,
+    `
+      <div class="space-y-3 text-sm text-slate-700 dark:text-slate-300">
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Escolha como deseja excluir esta despesa a partir de <strong class="text-slate-900 dark:text-slate-100">${escapeHtml(fullLabel)}</strong>:
+        </p>
+
+        <div class="flex flex-col gap-2">
+          <button type="button" id="btnDelExpOnlyThis" class="w-full text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-indigo-400 dark:hover:border-indigo-400 transition">
+            <span class="block text-xs font-bold text-slate-900 dark:text-slate-100">Somente este mês (${escapeHtml(activeLabel)})</span>
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Remove apenas de ${escapeHtml(activeLabel)}. Os outros meses continuam intactos.</span>
+          </button>
+
+          <button type="button" id="btnDelExpFromHere" class="w-full text-left p-3 rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50/70 dark:bg-amber-950/25 hover:border-amber-400 transition">
+            <span class="block text-xs font-bold text-amber-900 dark:text-amber-200">Deste mês (${escapeHtml(activeLabel)}) até o último (Dez/27)</span>
+            <span class="block text-[11px] text-amber-700 dark:text-amber-300/80 mt-0.5">Mantém os meses anteriores e apaga de ${escapeHtml(activeLabel)} em diante.</span>
+          </button>
+
+          <button type="button" id="btnDelExpAll" class="w-full text-left p-3 rounded-xl border border-rose-200 dark:border-rose-500/40 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-500 transition">
+            <span class="block text-xs font-bold text-rose-700 dark:text-rose-300">Todas (apagar de todos os meses)</span>
+            <span class="block text-[11px] text-rose-600/90 dark:text-rose-300/80 mt-0.5">Exclui definitivamente esta despesa de todo o planejamento.</span>
+          </button>
+        </div>
+      </div>
+    `,
+    () => {}
+  );
+
+  // Esconde o botão padrão "Salvar", pois a ação acontece ao clicar na opção desejada
+  const submitBtn = document.querySelector('#modalForm button[type="submit"]');
+  if (submitBtn) submitBtn.classList.add('hidden');
+
+  // 1. Somente este mês
+  document.getElementById('btnDelExpOnlyThis')?.addEventListener('click', () => {
+    const isSingleThisMonth = !expense.isDebt && expense.startMonth === activeKey && expense.endMonth === activeKey;
+    if (isSingleThisMonth) {
+      state.expenses = state.expenses.filter(x => x.id !== expense.id);
+    } else {
+      state.expenses = state.expenses.map(x => {
+        if (x.id !== expense.id) return x;
+        const excluded = Array.from(new Set([...(x.excludedMonths || []), activeKey]));
+        const monthlyAmounts = { ...(x.monthlyAmounts || {}) };
+        delete monthlyAmounts[activeKey];
+        return { ...x, excludedMonths: excluded, monthlyAmounts };
+      });
+    }
+    closeModal();
+    commitAndRender(`"${expense.name}" removida somente de ${activeLabel}.`);
   });
-  document.querySelectorAll('.next-month-text').forEach(el => {
-    el.textContent = nextLabel;
+
+  // 2. Deste mês até o último
+  document.getElementById('btnDelExpFromHere')?.addEventListener('click', () => {
+    const start = expense.startMonth || '2027-01';
+    if (activeKey <= start) {
+      state.expenses = state.expenses.filter(x => x.id !== expense.id);
+    } else {
+      const prevMonth = shiftMonthKeyRaw(activeKey, -1);
+      state.expenses = state.expenses.map(x => {
+        if (x.id !== expense.id) return x;
+        const monthlyAmounts = {};
+        Object.keys(x.monthlyAmounts || {}).forEach(mk => {
+          if (mk < activeKey) monthlyAmounts[mk] = x.monthlyAmounts[mk];
+        });
+        if (x.isDebt) {
+          const newRem = Math.max(0, diffMonths(start, activeKey));
+          return { ...x, remainingMonths: newRem, monthlyAmounts };
+        }
+        return { ...x, endMonth: prevMonth, monthlyAmounts };
+      });
+    }
+    closeModal();
+    commitAndRender(`"${expense.name}" removida de ${activeLabel} até Dez/27.`);
+  });
+
+  // 3. Todas
+  document.getElementById('btnDelExpAll')?.addEventListener('click', () => {
+    state.expenses = state.expenses.filter(x => x.id !== expense.id);
+    closeModal();
+    commitAndRender(`"${expense.name}" removida de todos os meses.`);
+  });
+}
+
+function openQuickMonthInvoiceModal(expense) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
+  const nextKey = shiftMonthKey(activeKey, 1);
+  const existingNextVal = (expense.monthlyAmounts && Object.prototype.hasOwnProperty.call(expense.monthlyAmounts, nextKey))
+    ? expense.monthlyAmounts[nextKey]
+    : getExpenseAmountForMonth(expense, nextKey);
+
+  const monthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === nextKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
+  openModal(
+    `Valor por Mês — ${expense.name}`,
+    `
+      <p class="text-xs text-slate-600 dark:text-slate-300">
+        Defina um valor específico para qualquer mês (ex.: janeiro R$ 100 e fevereiro R$ 300). O restante dos meses continua usando o valor padrão (${formatBRL(expense.amount)}).
+      </p>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Mês da Fatura</label>
+          <select name="targetMonth" id="quickTargetMonth" class="${INPUT_CLS}">
+            ${monthOptions}
+          </select>
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Valor nesse Mês (R$)</label>
+          <input name="targetAmount" id="quickTargetAmount" type="text" inputmode="decimal" required value="${existingNextVal}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+    `,
+    fd => {
+      const mk = String(fd.get('targetMonth') || nextKey);
+      const val = Math.max(0, parseMoney(fd.get('targetAmount')));
+      state.expenses = state.expenses.map(e => {
+        if (e.id !== expense.id) return e;
+        const monthlyAmounts = { ...(e.monthlyAmounts || {}), [mk]: val };
+        const excludedMonths = (e.excludedMonths || []).filter(m => m !== mk);
+        let endMonth = e.endMonth || '';
+        if (!e.isDebt && endMonth && mk > endMonth) endMonth = mk;
+        return { ...e, monthlyAmounts, excludedMonths, endMonth };
+      });
+      commitAndRender(`Fatura de ${formatMonthLabel(mk, false)} salva (${formatBRL(val)})!`);
+    }
+  );
+
+  const sel = document.getElementById('quickTargetMonth');
+  const inp = document.getElementById('quickTargetAmount');
+  if (sel && inp) {
+    sel.addEventListener('change', () => {
+      inp.value = getExpenseAmountForMonth(expense, sel.value);
+    });
+  }
+}
+
+function openPurchaseModal(existing = null) {
+  const prio = existing?.priority || 'Média';
+  openModal(
+    existing ? 'Editar Compra Futura' : 'Nova Compra Futura',
+    `
+      <div>
+        <label class="${LABEL_CLS}">O que desejam comprar?</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Geladeira, Viagem, Notebook..." class="${INPUT_CLS}" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Prioridade</label>
+          <select name="priority" class="${INPUT_CLS}">
+            <option value="Alta" ${prio === 'Alta' ? 'selected' : ''}>Alta</option>
+            <option value="Média" ${prio === 'Média' ? 'selected' : ''}>Média</option>
+            <option value="Baixa" ${prio === 'Baixa' ? 'selected' : ''}>Baixa</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Valor Estimado (R$)</label>
+          <input name="price" type="text" inputmode="decimal" required value="${existing?.price ?? ''}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Valor Já Guardado (R$)</label>
+          <input name="saved" type="text" inputmode="decimal" value="${existing?.saved ?? 0}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      ${existing ? `
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          <input name="purchased" type="checkbox" ${existing.purchased ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 rounded" />
+          <span>Compra já realizada</span>
+        </label>
+      ` : ''}
+    `,
+    fd => {
+      const isPurchased = existing ? fd.get('purchased') === 'on' : false;
+      const item = {
+        id: existing ? existing.id : 'pur-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        owner: fd.get('owner'),
+        priority: fd.get('priority'),
+        price: Math.max(1, parseMoney(fd.get('price')) || 1),
+        saved: Math.max(0, parseMoney(fd.get('saved'))),
+        purchased: isPurchased,
+        purchasedAt: isPurchased ? (existing?.purchasedAt || new Date().toLocaleDateString('pt-BR')) : null
+      };
+      if (existing) {
+        state.futurePurchases = state.futurePurchases.map(p => p.id === existing.id ? item : p);
+      } else {
+        state.futurePurchases.push(item);
+      }
+      commitAndRender(existing ? 'Compra futura atualizada!' : 'Compra futura adicionada!');
+    }
+  );
+}
+
+function openNegotiationModal(existing = null) {
+  openModal(
+    existing ? 'Editar Negociação Serasa' : 'Nova Negociação no Serasa',
+    `
+      <div>
+        <label class="${LABEL_CLS}">Credor / Instituição (Serasa)</label>
+        <input name="creditor" required value="${escapeHtml(existing?.creditor || '')}" placeholder="Ex: Banco X, Loja Y..." class="${INPUT_CLS}" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Valor Original (R$)</label>
+          <input name="originalAmount" type="text" inputmode="decimal" required value="${existing?.originalAmount ?? ''}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Valor Negociado (R$)</label>
+          <input name="negotiatedAmount" type="text" inputmode="decimal" required value="${existing?.negotiatedAmount ?? ''}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Juros do Acordo (% a.m.)</label>
+          <input name="interestRate" type="text" inputmode="decimal" value="${existing?.interestRate ?? 2.5}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Total de Parcelas</label>
+          <input name="totalInstallments" type="number" min="1" max="60" required value="${existing?.totalInstallments ?? 6}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Parcelas Já Pagas</label>
+          <input name="paidInstallments" type="number" min="0" max="60" value="${existing?.paidInstallments ?? 0}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+        <input name="hasIof" type="checkbox" ${existing ? (existing.hasIof ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-emerald-500 rounded" />
+        <span>Incide IOF (0,38% fixo + 0,0082% ao dia até 365 dias)</span>
+      </label>
+    `,
+    fd => {
+      const totalInst = Math.max(1, parseInt(fd.get('totalInstallments'), 10) || 1);
+      const paidInst = Math.min(totalInst, Math.max(0, parseInt(fd.get('paidInstallments'), 10) || 0));
+      const item = {
+        id: existing ? existing.id : 'neg-' + Date.now(),
+        creditor: String(fd.get('creditor')).trim(),
+        owner: fd.get('owner'),
+        originalAmount: Math.max(0, parseMoney(fd.get('originalAmount'))),
+        negotiatedAmount: Math.max(1, parseMoney(fd.get('negotiatedAmount')) || 1),
+        totalInstallments: totalInst,
+        paidInstallments: paidInst,
+        interestRate: Math.max(0, parseMoney(fd.get('interestRate'))),
+        hasIof: fd.get('hasIof') === 'on',
+        status: paidInst >= totalInst ? 'Quitada' : 'Em andamento'
+      };
+      if (existing) {
+        state.negotiations = state.negotiations.map(n => n.id === existing.id ? item : n);
+      } else {
+        state.negotiations.push(item);
+      }
+      commitAndRender(existing ? 'Negociação atualizada!' : 'Negociação cadastrada!');
+    }
+  );
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Recuperação automática do IndexedDB caso localStorage tenha sido limpo pelo navegador
+  try {
+    const hasLocal = Boolean(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY));
+    if (!hasLocal) {
+      loadStateFromIndexedDB(recovered => {
+        if (recovered) {
+          state = recovered;
+          saveState(state);
+          renderAll();
+        }
+      });
+    }
+  } catch (e) {
+    // Ignora
+  }
+
+  // Salva ao sair ou trocar de aba do navegador
+  window.addEventListener('beforeunload', () => saveState(state));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveState(state);
+  });
+
+  // Alternar Modo Claro / Modo Escuro
+  document.getElementById('btnToggleTheme')?.addEventListener('click', () => {
+    state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+    commitAndRender(state.settings.theme === 'dark' ? 'Modo escuro ativado.' : 'Modo claro ativado.');
+  });
+
+  // Filtro de Mês no topo
+  document.getElementById('monthFilter')?.addEventListener('change', e => {
+    state.activeMonth = e.target.value;
+    commitAndRender();
+  });
+
+  document.getElementById('btnPrevMonth')?.addEventListener('click', () => {
+    state.activeMonth = shiftMonthKey(state.activeMonth, -1);
+    commitAndRender();
+  });
+
+  document.getElementById('btnNextMonth')?.addEventListener('click', () => {
+    state.activeMonth = shiftMonthKey(state.activeMonth, 1);
+    commitAndRender();
   });
 
   document.querySelectorAll('.profile-pill').forEach(btn => {
-    const isActive = btn.dataset.profile === appState.activeProfile;
-    btn.classList.toggle('active', isActive);
-    btn.classList.toggle('text-slate-600', !isActive);
-    btn.classList.toggle('dark:text-slate-300', !isActive);
+    btn.addEventListener('click', () => {
+      state.activeProfile = btn.dataset.profile;
+      commitAndRender();
+    });
   });
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    const isActive = btn.dataset.tab === appState.activeTab;
-    btn.classList.toggle('active', isActive);
-    btn.classList.toggle('text-slate-600', !isActive);
-    btn.classList.toggle('dark:text-slate-300', !isActive);
-  });
-
-  document.querySelectorAll('.tab-panel').forEach(panel => {
-    panel.classList.toggle('hidden', panel.id !== `tab-${appState.activeTab}`);
-  });
-
-  const profileLabel = document.getElementById('saldoProfileLabel');
-  if (profileLabel) profileLabel.textContent = appState.activeProfile;
-  document.querySelectorAll('.active-profile-text').forEach(el => {
-    el.textContent = appState.activeProfile;
-  });
-
-  const activeNegs = appState.negotiations.filter(
-    n => matchesProfile(n.owner, appState.activeProfile) && n.paidInstallments < n.totalInstallments
-  ).length;
-  const badge = document.getElementById('badgeSerasaCount');
-  if (badge) {
-    badge.textContent = activeNegs;
-    badge.classList.toggle('hidden', activeNegs === 0);
-  }
-
-  const banner = document.getElementById('demoBanner');
-  if (banner) banner.classList.toggle('hidden', appState.bannerDismissed);
-
-  const simCuts = document.getElementById('toggleSimulateCuts');
-  if (simCuts) simCuts.checked = appState.simulateCuts;
-
-  const slider = document.getElementById('spendingLimitSlider');
-  if (slider) slider.value = appState.settings.spendingLimitPct;
-
-  const goalInput = document.getElementById('investmentGoalInput');
-  if (goalInput && document.activeElement !== goalInput) {
-    goalInput.value = appState.settings.investmentGoal;
-  }
-}
-
-function renderSaldoTab(appState) {
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
-  const snap = computeSnapshot(appState, activeKey);
-  const proj = compute12MonthProjection(appState);
-  const { expenses, negotiations } = getFilteredData(appState);
-
-  const isPositive = snap.netBalance >= 0;
-  const meetsGoal = snap.netBalance >= snap.goal;
-  const goalProgress = snap.goal > 0 ? Math.min(100, Math.max(0, (snap.netBalance / snap.goal) * 100)) : 0;
-
-  document.getElementById('saldoKpiGrid').innerHTML = `
-    <div class="card-surface p-4">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Receita Mensal</span>
-        <span class="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"><i data-lucide="arrow-down-left" class="w-4 h-4"></i></span>
-      </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(snap.totalIncome)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Entradas de ${escapeHtml(appState.activeProfile)}</p>
-    </div>
-
-    <div class="card-surface p-4">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Comprometido (${formatMonthLabel(activeKey, false)})</span>
-        <span class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></span>
-      </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${snap.totalIncome > 0 ? Math.round((snap.totalOutflow / snap.totalIncome) * 100) : 0}% da receita mensal</p>
-    </div>
-
-    <div class="card-surface p-4 ${isPositive ? 'border-emerald-200 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/35' : 'border-rose-200 dark:border-rose-500/40 bg-rose-50/50 dark:bg-rose-950/35'}">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">Saldo Líquido (${formatMonthLabel(activeKey, false)})</span>
-        <span class="p-1.5 rounded-lg ${isPositive ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'}">
-          <i data-lucide="${isPositive ? 'trending-up' : 'alert-triangle'}" class="w-4 h-4"></i>
-        </span>
-      </div>
-      <p class="text-xl sm:text-2xl font-extrabold ${isPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(snap.netBalance)}</p>
-      <p class="text-xs ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'} mt-1 font-medium">
-        ${meetsGoal ? 'No Verde! Sobra para investir.' : isPositive ? `Faltam ${formatBRL(snap.goal - snap.netBalance)} p/ meta.` : 'No Vermelho — ação imediata.'}
-      </p>
-    </div>
-
-    <div class="card-surface p-4 border-teal-200 dark:border-teal-500/35 bg-gradient-to-br from-white to-teal-50/50 dark:from-slate-900 dark:to-teal-950/40">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">Meta Conta Conjunta</span>
-        <span class="p-1.5 rounded-lg bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300"><i data-lucide="piggy-bank" class="w-4 h-4"></i></span>
-      </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-teal-800 dark:text-teal-300">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
-      <div class="w-full bg-teal-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
-        <div class="bg-teal-600 dark:bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${goalProgress.toFixed(0)}%"></div>
-      </div>
-      <p class="text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium">${goalProgress.toFixed(0)}% da meta coberta neste mês</p>
-    </div>
-  `;
-
-  // Maior Prejuízo Financeiro
-  const lossCandidates = [];
-  expenses.forEach(exp => {
-    if (!isExpenseActiveInMonth(exp, activeKey)) return;
-    const val = getExpenseAmountForMonth(exp, activeKey);
-    const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
-    if (exp.isDebt && debtStatus.isActive) {
-      const d = computeExpenseInterestIof(exp, activeKey);
-      lossCandidates.push({
-        title: exp.name,
-        owner: exp.owner,
-        monthlyHit: val,
-        reason: `Dívida com juros de ${exp.interestRate}% a.m. ${exp.hasIof ? '+ IOF' : ''}. Você paga ~${formatBRL(d.monthlyInterestIof)}/mês só em encargos.`,
-        type: 'Dívida Cara'
-      });
-    } else if (exp.limit > 0 && val > exp.limit) {
-      const excess = val - exp.limit;
-      lossCandidates.push({
-        title: exp.name,
-        owner: exp.owner,
-        monthlyHit: excess,
-        reason: `Estourando o limite ideal (${formatBRL(exp.limit)}) em ${formatBRL(excess)}/mês (${formatBRL(excess * 12)}/ano).`,
-        type: 'Excesso de Gasto'
-      });
-    }
-  });
-
-  negotiations.forEach(neg => {
-    const m = computeNegotiationMetrics(neg);
-    if (!m.isPaidOff) {
-      lossCandidates.push({
-        title: neg.creditor,
-        owner: neg.owner,
-        monthlyHit: m.installment,
-        reason: `Acordo Serasa consumindo ${formatBRL(m.installment)}/mês (${m.remainingInstallments}x restantes) com ${formatBRL(m.totalExtraCost)} em juros/IOF.`,
-        type: 'Serasa'
-      });
-    }
-  });
-
-  lossCandidates.sort((a, b) => b.monthlyHit - a.monthlyHit);
-  const topLoss = lossCandidates[0];
-  const secondLoss = lossCandidates[1];
-
-  const lossContainer = document.getElementById('biggestLossContent');
-  const lossShareBadge = document.getElementById('lossShareBadge');
-  document.getElementById('monthlyInterestIofTotal').textContent = formatBRL(snap.monthlyInterestIof);
-
-  if (topLoss) {
-    const share = snap.totalIncome > 0 ? Math.round((topLoss.monthlyHit / snap.totalIncome) * 100) : 0;
-    lossShareBadge.textContent = `${share}% da receita`;
-    lossContainer.innerHTML = `
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-600 dark:bg-rose-500 text-white">${escapeHtml(topLoss.type)}</span>
-          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(topLoss.owner)}</span>
-        </div>
-        <h4 class="text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-1.5">${escapeHtml(topLoss.title)}</h4>
-        <p class="text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">${formatBRL(topLoss.monthlyHit)}<span class="text-xs font-medium text-slate-500 dark:text-slate-400">/mês de impacto</span></p>
-        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(topLoss.reason)}</p>
-      </div>
-      ${secondLoss ? `
-        <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-rose-200/80 dark:border-rose-500/25 text-xs text-slate-700 dark:text-slate-300">
-          <span class="font-bold text-slate-900 dark:text-slate-100">2º maior vazamento:</span> ${escapeHtml(secondLoss.title)} (${escapeHtml(secondLoss.owner)}) &mdash; <strong class="text-rose-600 dark:text-rose-400">${formatBRL(secondLoss.monthlyHit)}/mês</strong>.
-        </div>
-      ` : ''}
-    `;
-  } else {
-    lossShareBadge.textContent = 'Sob controle';
-    lossContainer.innerHTML = `
-      <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200 text-sm">
-        <strong>Excelente!</strong> Não há dívidas ativas ou gastos estourando o limite neste perfil. Mantenha o aporte de ${formatBRL(snap.goal)}/mês na conta conjunta.
-      </div>
-    `;
-  }
-
-  // Plano de Ação Vermelho -> Verde
-  const statusBadge = document.getElementById('redToGreenStatusBadge');
-  if (meetsGoal) {
-    statusBadge.textContent = 'NO VERDE';
-    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30';
-  } else if (isPositive) {
-    statusBadge.textContent = 'EM TRANSIÇÃO';
-    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30';
-  } else {
-    statusBadge.textContent = 'NO VERMELHO';
-    statusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30';
-  }
-
-  const steps = [];
-  if (snap.potentialCutsTotal > 0) {
-    const names = snap.overLimitItems.slice(0, 3).map(i => i.name).join(', ');
-    steps.push({
-      color: 'amber',
-      title: `Cortar ${formatBRL(snap.potentialCutsTotal)}/mês nos gastos acima do teto`,
-      desc: `Ajuste ${names} para o limite recomendado. Ative o botão "Simular cortes recomendados" acima para ver o saldo virar verde.`
+    btn.addEventListener('click', () => {
+      state.activeTab = btn.dataset.tab;
+      commitAndRender();
     });
-  }
-  const nearNegs = negotiations
-    .map(n => ({ n, m: computeNegotiationMetrics(n) }))
-    .filter(x => x.m.isNearPayoff)
-    .sort((a, b) => a.m.remainingBalance - b.m.remainingBalance);
-
-  if (nearNegs.length > 0) {
-    const first = nearNegs[0];
-    steps.push({
-      color: 'emerald',
-      title: `Liquidar "${first.n.creditor}" (faltam só ${first.m.remainingInstallments}x)`,
-      desc: `Restam apenas ${formatBRL(first.m.remainingBalance)}. Ao quitar, você libera imediatamente ${formatBRL(first.m.installment)}/mês no orçamento.`
-    });
-  }
-
-  const highInterestDebt = expenses
-    .filter(e => e.isDebt && isExpenseActiveInMonth(e, activeKey))
-    .sort((a, b) => b.interestRate - a.interestRate)[0];
-  if (highInterestDebt) {
-    steps.push({
-      color: 'rose',
-      title: `Atacar os juros altos de "${highInterestDebt.name}" (${highInterestDebt.interestRate}% a.m.)`,
-      desc: `Use a sobra liberada das dívidas menores para amortizar parcelas futuras ou negociar desconto à vista, fugindo de juros compostos e IOF.`
-    });
-  }
-
-  steps.push({
-    color: 'teal',
-    title: `Automatizar ${formatBRL(snap.goal)}/mês na Conta Conjunta`,
-    desc: `Assim que o saldo virar positivo, transfira ${formatBRL(snap.goal)} no dia em que o salário cair (antes de gastar) para um CDB liquidez diária ou Tesouro Selic.`
   });
-
-  const colorMap = {
-    amber: 'bg-amber-50 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
-    emerald: 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30',
-    rose: 'bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
-    teal: 'bg-teal-50 dark:bg-teal-950/35 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-500/30'
-  };
-
-  document.getElementById('actionPlanList').innerHTML = steps.map((s, idx) => `
-    <div class="flex items-start gap-3 p-3 rounded-xl border ${colorMap[s.color]}">
-      <div class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 font-bold text-xs">
-        ${idx + 1}
-      </div>
-      <div class="text-xs sm:text-sm">
-        <p class="font-bold text-slate-900 dark:text-slate-100">${escapeHtml(s.title)}</p>
-        <p class="text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">${escapeHtml(s.desc)}</p>
-      </div>
-    </div>
-  `).join('');
-
-  // Recomendações de Quitação
-  const allActiveDebts = [];
-  negotiations.forEach(neg => {
-    const m = computeNegotiationMetrics(neg);
-    if (!m.isPaidOff) {
-      allActiveDebts.push({
-        name: neg.creditor,
-        owner: neg.owner,
-        remainingInstallments: m.remainingInstallments,
-        remainingBalance: m.remainingBalance,
-        installment: m.installment,
-        rate: neg.interestRate,
-        isNear: m.isNearPayoff
-      });
-    }
-  });
-  expenses.forEach(exp => {
-    if (exp.isDebt && isExpenseActiveInMonth(exp, activeKey)) {
-      const st = getDebtStatusForMonth(exp, activeKey);
-      if (st.isActive) {
-        const val = getExpenseAmountForMonth(exp, activeKey);
-        allActiveDebts.push({
-          name: exp.name,
-          owner: exp.owner,
-          remainingInstallments: st.remainingAtMonth,
-          remainingBalance: val * st.remainingAtMonth,
-          installment: val,
-          rate: exp.interestRate,
-          isNear: st.remainingAtMonth <= 2
-        });
-      }
-    }
-  });
-
-  allActiveDebts.sort((a, b) => {
-    if (a.isNear !== b.isNear) return a.isNear ? -1 : 1;
-    return b.rate - a.rate;
-  });
-
-  const payoffContainer = document.getElementById('payoffRecsList');
-  if (allActiveDebts.length === 0) {
-    payoffContainer.innerHTML = `
-      <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 text-sm text-emerald-800 dark:text-emerald-200">
-        Parabéns! Nenhuma dívida pendente encontrada para <strong>${escapeHtml(appState.activeProfile)}</strong>.
-      </div>
-    `;
-  } else {
-    payoffContainer.innerHTML = allActiveDebts.slice(0, 4).map(d => `
-      <div class="p-3.5 rounded-xl border ${d.isNear ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/25' : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60'}">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-bold text-slate-900 dark:text-slate-100">${escapeHtml(d.name)}</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(d.owner)}</span>
-            ${d.isNear ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
-          </div>
-          <span class="text-xs font-bold text-slate-800 dark:text-slate-200">${d.remainingInstallments}x rest.</span>
-        </div>
-        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
-          ${d.isNear
-            ? `<strong>Recomendação:</strong> Restam só <strong class="text-amber-800 dark:text-amber-300">${formatBRL(d.remainingBalance)}</strong>. Antecipe a quitação para pedir desconto nos juros e liberar <strong class="text-emerald-700 dark:text-emerald-300">${formatBRL(d.installment)}/mês</strong> no caixa.`
-            : `<strong>Juros ${d.rate}% a.m.:</strong> Evite atrasar. Assim que quitar as menores, direcione a sobra para abater o saldo restante de <strong class="text-slate-900 dark:text-slate-100">${formatBRL(d.remainingBalance)}</strong>.`
-          }
-        </p>
-      </div>
-    `).join('');
-  }
-
-  // Limite de Gasto
-  document.getElementById('limitPctDisplay').textContent = `${appState.settings.spendingLimitPct}% da receita`;
-  document.getElementById('limitValueDisplay').textContent = formatBRL(snap.spendingLimitValue);
-  const usedPctOfLimit = snap.spendingLimitValue > 0 ? Math.min(130, (snap.totalOutflow / snap.spendingLimitValue) * 100) : 0;
-  const overLimit = snap.totalOutflow > snap.spendingLimitValue;
-  document.getElementById('limitComparisonBar').innerHTML = `
-    <div class="flex justify-between text-xs mb-1">
-      <span class="text-slate-600 dark:text-slate-400">Gasto (${formatMonthLabel(activeKey, false)}): <strong class="text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</strong></span>
-      <span class="font-bold ${overLimit ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">
-        ${overLimit ? `Excedeu ${formatBRL(snap.totalOutflow - snap.spendingLimitValue)}` : `Dentro do teto (folga ${formatBRL(snap.spendingLimitValue - snap.totalOutflow)})`}
-      </span>
-    </div>
-    <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-      <div class="h-2.5 rounded-full transition-all duration-300 ${overLimit ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${Math.min(100, usedPctOfLimit)}%"></div>
-    </div>
-  `;
-
-  // Projeção Mensal
-  const greenPill = document.getElementById('greenMonthPill');
-  if (proj.firstGreenMonth) {
-    greenPill.textContent = `Meta R$ ${snap.goal}/mês atingida em: ${proj.firstGreenMonth}`;
-    greenPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 self-start sm:self-auto';
-  } else {
-    greenPill.textContent = 'Ative cortes ou negocie juros para virar verde';
-    greenPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 self-start sm:self-auto';
-  }
-
-  document.getElementById('projectionTableBody').innerHTML = proj.rows.map(r => `
-    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-      <td class="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">${r.label}</td>
-      <td class="py-2.5 px-3 text-right text-slate-600 dark:text-slate-400">${formatBRL(r.income)}</td>
-      <td class="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 font-medium">${formatBRL(r.outflow)}</td>
-      <td class="py-2.5 px-3 text-right font-bold ${r.balance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(r.balance)}</td>
-      <td class="py-2.5 px-3 text-right font-semibold text-teal-700 dark:text-teal-400">${formatBRL(r.monthlyContribution)}</td>
-      <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">${formatBRL(r.accumulatedInvestment)}</td>
-      <td class="py-2.5 px-3 text-center">
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.isGreen ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : r.balance >= 0 ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'}">
-          ${r.isGreen ? 'Verde' : r.balance >= 0 ? 'Positivo' : 'Vermelho'}
-        </span>
-      </td>
-    </tr>
-  `).join('');
-
-  renderCharts(snap, proj.rows);
-}
-
-function renderDespesasTab(appState) {
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
-  const nextKey = shiftMonthKey(activeKey, 1);
-  const activeLabel = formatMonthLabel(activeKey, false);
-  const nextLabel = formatMonthLabel(nextKey, false);
-
-  const { incomes, expenses, cards } = getFilteredData(appState);
-  const totalIncome = incomes.reduce((a, b) => a + b.amount, 0);
-  document.getElementById('despesasTotalIncome').textContent = formatBRL(totalIncome);
-
-  // 1. Receitas
-  const incContainer = document.getElementById('incomeList');
-  if (incomes.length === 0) {
-    incContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 col-span-3">Nenhuma receita cadastrada para ${escapeHtml(appState.activeProfile)}.</p>`;
-  } else {
-    incContainer.innerHTML = incomes.map(inc => `
-      <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/25 flex items-center justify-between gap-2">
-        <div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(inc.name)}</span>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">${escapeHtml(inc.owner)}</span>
-          </div>
-          <p class="text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(inc.amount)}</p>
-        </div>
-        <div class="flex items-center gap-1">
-          <button type="button" data-action="edit-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar">
-            <i data-lucide="pencil" class="w-4 h-4"></i>
-          </button>
-          <button type="button" data-action="delete-income" data-id="${inc.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  // 2. Cartões do Casal (com Fatura do Mês + Próxima Fatura)
-  const cardsContainer = document.getElementById('cardsGrid');
-  const totalBankLimit = cards.reduce((a, c) => a + c.bankLimit, 0);
-  const totalCardsBadge = document.getElementById('cardsTotalLimitBadge');
-  if (totalCardsBadge) totalCardsBadge.textContent = `Limite total: ${formatBRL(totalBankLimit)}`;
-
-  if (cards.length === 0) {
-    cardsContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 md:col-span-3">Nenhum cartão cadastrado para ${escapeHtml(appState.activeProfile)}.</p>`;
-  } else {
-    cardsContainer.innerHTML = cards.map(card => {
-      const u = computeCardUsage(card, appState.expenses, activeKey);
-      return `
-        <div class="p-4 rounded-xl border ${u.isOverBank ? 'border-rose-300 dark:border-rose-500/60 bg-rose-50/40 dark:bg-rose-950/25' : u.isOverSafe ? 'border-amber-300 dark:border-amber-500/45 bg-amber-50/40 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70'} flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-extrabold text-slate-900 dark:text-slate-100">${escapeHtml(card.name)}</span>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">${escapeHtml(card.owner)}</span>
-                </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Limite do banco: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(card.bankLimit)}</strong>
-                  ${card.closingDay ? ` &bull; Fecha dia ${card.closingDay}` : ''}
-                </p>
-              </div>
-              <div class="flex items-center gap-1">
-                <button type="button" data-action="edit-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800" title="Editar cartão">
-                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                </button>
-                <button type="button" data-action="delete-card" data-id="${card.id}" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-800" title="Excluir cartão">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-1.5 mt-3 text-xs">
-              <div class="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block text-[10px]">Fatura ${escapeHtml(activeLabel)}</span>
-                <strong class="text-slate-900 dark:text-slate-100 text-xs">${formatBRL(u.monthlyCommitted)}</strong>
-              </div>
-              <div class="bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-500/30 rounded-lg p-2">
-                <span class="text-indigo-700 dark:text-indigo-300 block text-[10px]">Próx. ${escapeHtml(nextLabel)}</span>
-                <strong class="text-indigo-900 dark:text-indigo-200 text-xs">${formatBRL(u.nextMonthCommitted)}</strong>
-              </div>
-              <div class="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block text-[10px]">Limite livre</span>
-                <strong class="${u.isOverBank ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'} text-xs">${formatBRL(u.remainingBankLimit)}</strong>
-              </div>
-            </div>
-
-            <div class="mt-2.5">
-              <div class="flex justify-between text-[11px] mb-1">
-                <span class="text-slate-500 dark:text-slate-400">Uso do limite total (${u.linkedCount} lanç.)</span>
-                <span class="${u.isOverBank ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-700 dark:text-slate-300 font-semibold'}">${u.bankLimitPct.toFixed(0)}%</span>
-              </div>
-              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-1.5 rounded-full ${u.isOverBank ? 'bg-rose-500' : u.isOverSafe ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${u.bankLimitPct}%"></div>
-              </div>
-            </div>
-          </div>
-
-          ${card.safeLimit > 0 ? `
-            <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px]">
-              <span class="text-slate-500 dark:text-slate-400">Teto seguro: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(card.safeLimit)}/mês</strong></span>
-              <span class="font-bold ${u.isOverSafe ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}">
-                ${u.isOverSafe ? `Passou ${formatBRL(Math.abs(u.remainingSafeLimit))}` : `Folga ${formatBRL(u.remainingSafeLimit)}`}
-              </span>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }).join('');
-  }
-
-  // 3. Despesas & Dívidas Mensais
-  const catFilter = appState.expenseCategoryFilter;
-  const payFilter = appState.expensePaymentFilter || 'all';
-  const filteredExp = expenses.filter(e => {
-    if (Array.isArray(e.excludedMonths) && e.excludedMonths.includes(activeKey)) return false;
-    if (!e.isDebt && !isExpenseActiveInMonth(e, activeKey)) return false;
-    const okCat = catFilter === 'all' || e.category === catFilter;
-    const okPay = payFilter === 'all' || (e.paymentMethod || 'Pix') === payFilter;
-    return okCat && okPay;
-  });
-
-  const expContainer = document.getElementById('expenseList');
-  if (filteredExp.length === 0) {
-    expContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">Nenhuma despesa encontrada com esses filtros para ${escapeHtml(appState.activeProfile)}.</p>`;
-  } else {
-    const payBadgeStyle = {
-      'Cartão': 'bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30',
-      'Pix': 'bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30',
-      'Boleto': 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30'
-    };
-
-    expContainer.innerHTML = filteredExp.map(exp => {
-      const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
-      const isDebtEnded = Boolean(exp.isDebt && debtStatus.isPaidOff);
-      const isDebtFuture = Boolean(exp.isDebt && debtStatus.isBeforeStart);
-      const curVal = getExpenseAmountForMonth(exp, activeKey);
-      const nextVal = getExpenseAmountForMonth(exp, nextKey);
-      const isSingleMonth = !exp.isDebt && exp.startMonth && exp.endMonth && exp.startMonth === exp.endMonth;
-      const hasDiffNext = !isDebtEnded && !isSingleMonth && Math.abs(nextVal - curVal) >= 0.01;
-      const isOver = !exp.isDebt && exp.limit > 0 && curVal > exp.limit;
-      const pct = (!exp.isDebt && exp.limit > 0) ? Math.min(100, (curVal / exp.limit) * 100) : 0;
-      const debtInfo = exp.isDebt ? computeExpenseInterestIof(exp, activeKey) : null;
-      const method = exp.paymentMethod || 'Pix';
-      const cardObj = method === 'Cartão' && exp.cardId
-        ? (appState.cards || []).find(c => c.id === exp.cardId)
-        : null;
-      const methodLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
-
-      const cardStyle = isDebtEnded
-        ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15 opacity-75'
-        : isDebtFuture
-        ? 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 opacity-75'
-        : isOver
-        ? 'border-rose-300 dark:border-rose-500/45 bg-rose-50/40 dark:bg-rose-950/25'
-        : exp.isDebt
-        ? 'border-amber-200 dark:border-amber-500/35 bg-amber-50/30 dark:bg-amber-950/15'
-        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60';
-
-      return `
-        <div class="p-4 rounded-xl border ${cardStyle} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex-1 space-y-1.5">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-bold ${isDebtEnded ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(exp.name)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(exp.owner)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${escapeHtml(methodLabel)}</span>
-              ${isDebtEnded ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">ENCERRADA EM ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>` : ''}
-              ${isSingleMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Somente ${escapeHtml(activeLabel)}</span>` : ''}
-              ${isDebtFuture ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">INICIA EM ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</span>` : ''}
-              ${hasDiffNext ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35">Próx. ${escapeHtml(nextLabel)}: ${formatBRL(nextVal)}</span>` : ''}
-              ${isOver ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(curVal - exp.limit)})</span>` : ''}
-              ${exp.isDebt && debtStatus.isActive && debtStatus.remainingAtMonth <= 2 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
-            </div>
-
-            ${exp.isDebt ? (isDebtEnded ? `
-              <div class="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                Dívida quitada após ${exp.remainingMonths}x (${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))} a ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}). Não soma mais em ${escapeHtml(activeLabel)}.
-              </div>
-            ` : isDebtFuture ? `
-              <div class="text-xs text-slate-500 dark:text-slate-400">
-                Programada para iniciar em <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</strong> (${exp.remainingMonths}x). Não soma em ${escapeHtml(activeLabel)}.
-              </div>
-            ` : `
-              <div class="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>Restam em ${escapeHtml(activeLabel)}: <strong class="text-slate-900 dark:text-slate-200">${debtStatus.remainingAtMonth}x</strong> (encerra ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))})</span>
-                <span>Juros: <strong class="text-slate-900 dark:text-slate-200">${exp.interestRate}% a.m.</strong></span>
-                <span>IOF: <strong class="text-slate-900 dark:text-slate-200">${exp.hasIof ? formatBRL(debtInfo.totalIof) : 'Isento'}</strong></span>
-                <span>Encargos totais est.: <strong class="text-rose-700 dark:text-rose-400">${formatBRL(debtInfo.totalInterest + debtInfo.totalIof)}</strong></span>
-              </div>
-            `) : exp.limit > 0 ? `
-              <div class="max-w-md space-y-1">
-                <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>Teto recomendado: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(exp.limit)}</strong></span>
-                  <span class="${isOver ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'}">${Math.round((curVal / exp.limit) * 100)}% do limite</span>
-                </div>
-                <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div class="h-1.5 rounded-full ${isOver ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
-                </div>
-              </div>
-            ` : ''}
-          </div>
-
-          <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-            <div class="text-left sm:text-right">
-              <p class="text-base font-extrabold ${isDebtEnded ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
-            </div>
-            <div class="flex items-center gap-1">
-              <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="px-2 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/30 transition" title="Definir valor de outro mês / próxima fatura">
-                Próx. Fatura
-              </button>
-              ${exp.isDebt && debtStatus.isActive ? `
-                <button type="button" data-action="pay-expense-debt" data-id="${exp.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-500/30 transition" title="Registrar 1 parcela paga">
-                  -1 Parc.
-                </button>
-              ` : ''}
-              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
-              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-}
-
-function renderMesTab(appState) {
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
-  const nextKey = shiftMonthKey(activeKey, 1);
-  const activeLabel = formatMonthLabel(activeKey, false);
-  const nextLabel = formatMonthLabel(nextKey, false);
-
-  const titleEl = document.getElementById('mesFullTitle');
-  if (titleEl) titleEl.textContent = formatMonthLabel(activeKey, true);
-
-  // Pílulas rápidas de meses
-  const pillsEl = document.getElementById('mesQuickPills');
-  if (pillsEl) {
-    const keys = getAvailableMonthKeys(activeKey).slice(0, 12);
-    pillsEl.innerHTML = keys.map(mk => {
-      const isCur = mk === activeKey;
-      return `
-        <button type="button" data-select-month="${mk}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
-          isCur
-            ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
-            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-400'
-        }">
-          ${formatMonthLabel(mk, false)}
-        </button>
-      `;
-    }).join('');
-  }
-
-  const snapCur = computeSnapshot(appState, activeKey);
-  const snapNext = computeSnapshot(appState, nextKey);
-  const { expenses, cards } = getFilteredData(appState);
-
-  const curCardsTotal = cards.reduce((sum, c) => sum + computeCardUsage(c, appState.expenses, activeKey).monthlyCommitted, 0);
-  const nextCardsTotal = cards.reduce((sum, c) => sum + computeCardUsage(c, appState.expenses, activeKey).nextMonthCommitted, 0);
-  const diffTotal = snapNext.totalOutflow - snapCur.totalOutflow;
-
-  const kpiEl = document.getElementById('mesKpiGrid');
-  if (kpiEl) {
-    kpiEl.innerHTML = `
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saídas em ${escapeHtml(activeLabel)}</span>
-        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(snapCur.totalOutflow)}</p>
-        <p class="text-xs ${snapCur.netBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5 font-semibold">
-          Saldo: ${formatBRL(snapCur.netBalance)}
-        </p>
-      </div>
-      <div class="card-surface p-4 border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/25">
-        <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Próx. Mês (${escapeHtml(nextLabel)})</span>
-        <p class="text-xl font-extrabold text-indigo-900 dark:text-indigo-200 mt-1">${formatBRL(snapNext.totalOutflow)}</p>
-        <p class="text-xs ${diffTotal > 0 ? 'text-rose-600 dark:text-rose-400' : diffTotal < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'} mt-0.5 font-semibold">
-          ${diffTotal > 0 ? `+${formatBRL(diffTotal)} vs. ${activeLabel}` : diffTotal < 0 ? `${formatBRL(diffTotal)} vs. ${activeLabel}` : 'Mesmo valor'}
-        </p>
-      </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-purple-700 dark:text-purple-300">Faturas Cartões (${escapeHtml(activeLabel)})</span>
-        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(curCardsTotal)}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Próx. ${escapeHtml(nextLabel)}: <strong class="text-indigo-700 dark:text-indigo-300">${formatBRL(nextCardsTotal)}</strong></p>
-      </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saldo Previsto (${escapeHtml(nextLabel)})</span>
-        <p class="text-xl font-extrabold ${snapNext.netBalance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-1">${formatBRL(snapNext.netBalance)}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Receita: ${formatBRL(snapNext.totalIncome)}</p>
-      </div>
-    `;
-  }
-
-  // Comparativo Cartões
-  const cardsCompEl = document.getElementById('mesCardsComparison');
-  if (cardsCompEl) {
-    if (cards.length === 0) {
-      cardsCompEl.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 md:col-span-3">Nenhum cartão cadastrado neste perfil.</p>`;
-    } else {
-      cardsCompEl.innerHTML = cards.map(card => {
-        const u = computeCardUsage(card, appState.expenses, activeKey);
-        const diff = u.nextMonthCommitted - u.monthlyCommitted;
-        return `
-          <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-extrabold text-slate-900 dark:text-slate-100">${escapeHtml(card.name)}</span>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                diff > 0 ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
-                : diff < 0 ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-              }">
-                ${diff > 0 ? `+${formatBRL(diff)}` : diff < 0 ? formatBRL(diff) : 'Igual'}
-              </span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <div class="bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block text-[11px]">${escapeHtml(activeLabel)}</span>
-                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(u.monthlyCommitted)}</strong>
-              </div>
-              <div class="bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-500/30 rounded-lg p-2">
-                <span class="text-indigo-700 dark:text-indigo-300 block text-[11px]">${escapeHtml(nextLabel)}</span>
-                <strong class="text-indigo-900 dark:text-indigo-200">${formatBRL(u.nextMonthCommitted)}</strong>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-  }
-
-  // Tabela de despesas/faturas por mês
-  const tableEl = document.getElementById('mesExpensesTable');
-  if (tableEl) {
-    const visibleMesExpenses = expenses.filter(exp =>
-      isExpenseActiveInMonth(exp, activeKey) || isExpenseActiveInMonth(exp, nextKey)
-    );
-    if (visibleMesExpenses.length === 0) {
-      tableEl.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma despesa ativa neste mês ou no próximo.</td></tr>`;
-    } else {
-      tableEl.innerHTML = visibleMesExpenses.map(exp => {
-        const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
-        const curVal = getExpenseAmountForMonth(exp, activeKey);
-        const nextVal = getExpenseAmountForMonth(exp, nextKey);
-        const diff = nextVal - curVal;
-        const method = exp.paymentMethod || 'Pix';
-        const cardObj = method === 'Cartão' && exp.cardId
-          ? (appState.cards || []).find(c => c.id === exp.cardId)
-          : null;
-        const payLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
-
-        return `
-          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-            <td class="py-2.5 px-3">
-              <div class="font-bold text-slate-900 dark:text-slate-100">${escapeHtml(exp.name)}</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">
-                ${escapeHtml(exp.owner)} &bull; ${escapeHtml(exp.category)}${
-                  exp.isDebt
-                    ? (debtStatus.isPaidOff
-                        ? ` &bull; <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Encerrada em ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>`
-                        : debtStatus.isBeforeStart
-                        ? ` &bull; Inicia ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}`
-                        : ` &bull; Restam ${debtStatus.remainingAtMonth}x (até ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))})`)
-                    : ''
-                }
-              </div>
-            </td>
-            <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">${escapeHtml(payLabel)}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">${formatBRL(curVal)}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-indigo-700 dark:text-indigo-300">${formatBRL(nextVal)}</td>
-            <td class="py-2.5 px-3 text-right font-semibold ${diff > 0 ? 'text-rose-600 dark:text-rose-400' : diff < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">
-              ${diff > 0 ? `+${formatBRL(diff)}` : diff < 0 ? formatBRL(diff) : '—'}
-            </td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap">
-              <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition">
-                Próx. Fatura
-              </button>
-              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="ml-1 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle" title="Editar despesa">
-                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              </button>
-              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="ml-0.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle" title="Excluir despesa">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-  }
-}
-
-function renderComprasTab(appState) {
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
-  const snap = computeSnapshot(appState);
-  const { futurePurchases, expenses, negotiations } = getFilteredData(appState);
-  const hasHighDebt = expenses.some(e => e.isDebt && getDebtStatusForMonth(e, activeKey).isActive && e.interestRate >= 3)
-    || negotiations.some(n => n.paidInstallments < n.totalInstallments);
-
-  const alertBox = document.getElementById('comprasAdvisorAlert');
-  if (snap.netBalance < snap.goal || hasHighDebt) {
-    alertBox.className = 'rounded-2xl p-4 border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-950/30 flex items-start gap-3 text-xs sm:text-sm text-amber-950 dark:text-amber-100';
-    alertBox.innerHTML = `
-      <i data-lucide="shield-alert" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
-      <div>
-        <p class="font-bold text-amber-900 dark:text-amber-200">Conselho Financeiro: segure parcelamentos novos por enquanto</p>
-        <p class="mt-0.5 text-amber-900/90 dark:text-amber-100/85">
-          Vocês ainda têm dívidas ativas ou não alcançaram a sobra de <strong>${formatBRL(snap.goal)}/mês</strong>. Mantenha estas compras na lista de desejos e só compre à vista com o que sobrar <em>depois</em> de eliminar os juros altos e garantir o aporte da conta conjunta.
-        </p>
-      </div>
-    `;
-  } else {
-    alertBox.className = 'rounded-2xl p-4 border border-emerald-300 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/30 flex items-start gap-3 text-xs sm:text-sm text-emerald-950 dark:text-emerald-100';
-    alertBox.innerHTML = `
-      <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
-      <div>
-        <p class="font-bold text-emerald-900 dark:text-emerald-200">Sinal Verde para planejar Compras Futuras!</p>
-        <p class="mt-0.5 text-emerald-900/90 dark:text-emerald-100/85">
-          O saldo está positivo e a meta da conta conjunta (${formatBRL(snap.goal)}/mês) está garantida. Use a sobra extra de <strong>${formatBRL(Math.max(0, snap.netBalance - snap.goal))}/mês</strong> para juntar e comprar à vista com desconto.
-        </p>
-      </div>
-    `;
-  }
-
-  const totalPrice = futurePurchases.reduce((a, p) => a + p.price, 0);
-  const totalSaved = futurePurchases.reduce((a, p) => a + p.saved, 0);
-  const totalMissing = Math.max(0, totalPrice - totalSaved);
-
-  document.getElementById('comprasSummaryGrid').innerHTML = `
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total das Compras Planejadas</span>
-      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(totalPrice)}</p>
-    </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Já Guardado</span>
-      <p class="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(totalSaved)}</p>
-    </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Falta Juntar (À Vista)</span>
-      <p class="text-xl font-extrabold text-indigo-700 dark:text-indigo-400 mt-1">${formatBRL(totalMissing)}</p>
-    </div>
-  `;
-
-  const extraCapacity = Math.max(100, snap.netBalance - snap.goal);
-  const grid = document.getElementById('purchasesGrid');
-  if (futurePurchases.length === 0) {
-    grid.innerHTML = `<div class="card-surface p-6 text-center text-sm text-slate-500 dark:text-slate-400 md:col-span-2">Nenhuma compra futura cadastrada para ${escapeHtml(appState.activeProfile)}.</div>`;
-  } else {
-    const prioBadge = {
-      'Alta': 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300',
-      'Média': 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300',
-      'Baixa': 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-    };
-    grid.innerHTML = futurePurchases.map(p => {
-      const missing = Math.max(0, p.price - p.saved);
-      const pct = p.price > 0 ? Math.min(100, (p.saved / p.price) * 100) : 100;
-      const estMonths = missing > 0 ? Math.ceil(missing / extraCapacity) : 0;
-
-      return `
-        <div class="card-surface p-4 flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(p.name)}</h3>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(p.owner)}</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${prioBadge[p.priority] || prioBadge['Média']}">Prioridade ${escapeHtml(p.priority)}</span>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Meta: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(p.price)}</strong> &bull; Guardado: <strong class="text-emerald-700 dark:text-emerald-400">${formatBRL(p.saved)}</strong>
-                </p>
-              </div>
-              <div class="flex items-center gap-1">
-                <button type="button" data-action="edit-purchase" data-id="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
-                  <i data-lucide="pencil" class="w-4 h-4"></i>
-                </button>
-                <button type="button" data-action="delete-purchase" data-id="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="mt-3">
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-semibold text-slate-700 dark:text-slate-300">${pct.toFixed(0)}% concluído</span>
-                <span class="text-slate-500 dark:text-slate-400">${missing === 0 ? 'Pronto para comprar à vista!' : `Faltam ${formatBRL(missing)}`}</span>
-              </div>
-              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-2.5 rounded-full ${missing === 0 ? 'bg-emerald-500' : 'bg-indigo-600 dark:bg-indigo-500'}" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-            <span class="text-xs text-slate-500 dark:text-slate-400">
-              ${missing === 0 ? 'Meta batida!' : `Juntando ${formatBRL(extraCapacity)}/mês: ~${estMonths} ${estMonths === 1 ? 'mês' : 'meses'}`}
-            </span>
-            ${missing > 0 ? `
-              <button type="button" data-action="deposit-purchase" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition">
-                + Guardar R$ 100
-              </button>
-            ` : `
-              <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/20 px-2.5 py-1 rounded-lg">Liberado!</span>
-            `}
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-}
-
-function renderNegociacoesTab(appState) {
-  const { negotiations } = getFilteredData(appState);
 
   document.querySelectorAll('.strategy-btn').forEach(btn => {
-    const active = btn.dataset.strategy === appState.settings.strategy;
-    btn.className = active
-      ? 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950'
-      : 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+    btn.addEventListener('click', () => {
+      state.settings.strategy = btn.dataset.strategy;
+      commitAndRender();
+    });
   });
 
-  const enriched = negotiations.map(n => ({ neg: n, m: computeNegotiationMetrics(n) }));
-  enriched.sort((a, b) => {
-    if (a.m.isPaidOff !== b.m.isPaidOff) return a.m.isPaidOff ? 1 : -1;
-    if (appState.settings.strategy === 'avalanche') {
-      return b.neg.interestRate - a.neg.interestRate;
-    }
-    return a.m.remainingBalance - b.m.remainingBalance;
+  document.getElementById('btnExportBackup')?.addEventListener('click', () => {
+    exportBackupJson(state);
+    showToast('Backup JSON baixado! Envie para o outro celular.');
   });
 
-  const totalOriginal = enriched.reduce((a, x) => a + x.neg.originalAmount, 0);
-  const totalNegotiated = enriched.reduce((a, x) => a + x.neg.negotiatedAmount, 0);
-  const totalRemaining = enriched.reduce((a, x) => a + x.m.remainingBalance, 0);
-  const totalIofAndInterest = enriched.reduce((a, x) => a + x.m.totalExtraCost, 0);
-  const totalDiscount = Math.max(0, totalOriginal - totalNegotiated);
-
-  document.getElementById('serasaKpiGrid').innerHTML = `
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Dívida Original Serasa</span>
-      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(totalOriginal)}</p>
-      <p class="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">Desconto obtido: ${formatBRL(totalDiscount)}</p>
-    </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saldo Restante a Pagar</span>
-      <p class="text-xl font-extrabold text-rose-700 dark:text-rose-400 mt-1">${formatBRL(totalRemaining)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Incluindo juros e IOF</p>
-    </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total de Juros + IOF</span>
-      <p class="text-xl font-extrabold text-amber-700 dark:text-amber-400 mt-1">${formatBRL(totalIofAndInterest)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Custo do parcelamento</p>
-    </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Parcela Mensal Serasa</span>
-      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(enriched.filter(x => !x.m.isPaidOff).reduce((a, x) => a + x.m.installment, 0))}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${enriched.filter(x => !x.m.isPaidOff).length} acordos ativos</p>
-    </div>
-  `;
-
-  const list = document.getElementById('negotiationsList');
-  if (enriched.length === 0) {
-    list.innerHTML = `<div class="card-surface p-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma negociação do Serasa cadastrada para ${escapeHtml(appState.activeProfile)}.</div>`;
-  } else {
-    list.innerHTML = enriched.map(({ neg, m }, idx) => `
-      <div class="card-surface p-5 ${m.isPaidOff ? 'bg-emerald-50/40 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-500/35' : m.isNearPayoff ? 'border-amber-300 dark:border-amber-500/45 bg-amber-50/40 dark:bg-amber-950/20' : ''}">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="space-y-2 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              ${!m.isPaidOff ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-700 text-white">#${idx + 1} Prioridade</span>` : ''}
-              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(neg.creditor)}</h3>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(neg.owner)}</span>
-              ${m.isPaidOff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">QUITADA!</span>` : ''}
-              ${m.isNearPayoff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white dark:text-slate-950">PERTO DE QUITAR — ANTECIPE!</span>` : ''}
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Original &rarr; Acordo</span>
-                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(neg.originalAmount)} &rarr; ${formatBRL(neg.negotiatedAmount)}</strong>
-                <span class="block text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">-${m.discountPct.toFixed(0)}% desconto</span>
-              </div>
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Parcela Mensal</span>
-                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(m.installment)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.paidInstallments}/${neg.totalInstallments} pagas</span>
-              </div>
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Juros (${neg.interestRate}% a.m.) + IOF</span>
-                <strong class="text-rose-700 dark:text-rose-400">${formatBRL(m.totalInterest)} + ${formatBRL(m.iof)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.hasIof ? 'Com IOF 0,38%+diário' : 'Sem IOF'}</span>
-              </div>
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Saldo Restante</span>
-                <strong class="${m.isPaidOff ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(m.remainingBalance)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${m.remainingInstallments}x restantes</span>
-              </div>
-            </div>
-
-            <div>
-              <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-2 rounded-full transition-all duration-300 ${m.isPaidOff ? 'bg-emerald-500' : m.isNearPayoff ? 'bg-amber-500' : 'bg-rose-500'}" style="width: ${m.progressPct.toFixed(0)}%"></div>
-              </div>
-            </div>
-
-            ${m.isNearPayoff ? `
-              <p class="text-xs text-amber-900 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2">
-                <strong>Dica do Conselheiro:</strong> Falta muito pouco (${m.remainingInstallments}x de ${formatBRL(m.installment)}). Tente quitar à vista no portal do Serasa para pedir abatimento dos juros proporcionais e liberar <strong class="text-emerald-800 dark:text-emerald-300">${formatBRL(m.installment)}/mês</strong> imediatamente para a próxima dívida ou para os R$ 250 da conta conjunta!
-              </p>
-            ` : ''}
-          </div>
-
-          <div class="flex flex-row lg:flex-col items-center lg:items-end justify-end gap-2 shrink-0">
-            ${!m.isPaidOff ? `
-              <button type="button" data-action="pay-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition">
-                Pagar 1 Parcela
-              </button>
-              <button type="button" data-action="settle-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-amber-500 dark:bg-amber-400 hover:bg-amber-600 dark:hover:bg-amber-300 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition">
-                Quitar Tudo
-              </button>
-            ` : ''}
-            <div class="flex items-center gap-1">
-              <button type="button" data-action="edit-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
-                <i data-lucide="pencil" class="w-4 h-4"></i>
-              </button>
-              <button type="button" data-action="delete-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `).join('');
+  const inputImport = document.getElementById('inputImportBackup');
+  const btnImport = document.getElementById('btnImportBackup');
+  if (btnImport && inputImport) {
+    btnImport.addEventListener('click', () => inputImport.click());
+    inputImport.addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          state = parseBackupJson(String(ev.target?.result || ''));
+          commitAndRender('Dados importados e salvos com sucesso!');
+        } catch (err) {
+          showToast('Arquivo de backup inválido.');
+        } finally {
+          inputImport.value = '';
+        }
+      };
+      reader.readAsText(file);
+    });
   }
-}
 
-function renderSimulator() {
-  const principal = Math.max(0, parseMoney(document.getElementById('simPrincipal')?.value));
-  const down = Math.min(principal, Math.max(0, parseMoney(document.getElementById('simDownPayment')?.value)));
-  const months = Math.max(1, parseInt(document.getElementById('simInstallments')?.value, 10) || 1);
-  const rate = Math.max(0, parseMoney(document.getElementById('simRate')?.value));
-  const hasIof = Boolean(document.getElementById('simHasIof')?.checked);
+  const handleReset = () => {
+    openModal(
+      'Zerar Todas as Informações?',
+      `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai apagar todas as receitas, despesas, cartões, compras futuras e negociações para você começar tudo do zero. Deseja continuar?</p>`,
+      () => {
+        const currentTheme = state.settings.theme || 'light';
+        state = {
+          ...getDefaultState(),
+          activeMonth: getDefaultMonthKey(),
+          simulateCuts: false,
+          expenseCategoryFilter: 'all',
+          expensePaymentFilter: 'all',
+          cards: [],
+          incomes: [],
+          expenses: [],
+          negotiations: [],
+          futurePurchases: [],
+          settings: {
+            ...getDefaultState().settings,
+            theme: currentTheme
+          }
+        };
+        commitAndRender('Todas as informações foram zeradas!');
+      }
+    );
+  };
+  document.getElementById('btnResetDemo')?.addEventListener('click', handleReset);
+  document.getElementById('btnResetDemoMobile')?.addEventListener('click', handleReset);
 
-  const financed = Math.max(0, principal - down);
-  const res = calcFinancing(financed, rate, months, hasIof);
-  const grandTotal = down + res.totalPaid;
-  const pctExtra = financed > 0 ? (res.totalExtraCost / financed) * 100 : 0;
+  document.getElementById('btnCloseBanner')?.addEventListener('click', () => {
+    state.bannerDismissed = true;
+    commitAndRender();
+  });
 
-  const verdict = pctExtra > 25
-    ? 'Alerta: custo muito alto! Tente aumentar a entrada, reduzir parcelas ou negociar taxa menor.'
-    : pctExtra > 10
-    ? 'Atenção: encargos moderados. Só feche se a parcela couber com folga no limite mensal.'
-    : 'Acordo equilibrado: juros e IOF sob controle para limpar o nome.';
+  document.getElementById('toggleSimulateCuts')?.addEventListener('change', e => {
+    state.simulateCuts = e.target.checked;
+    commitAndRender(state.simulateCuts ? 'Simulando cortes recomendados!' : 'Exibindo gastos atuais.');
+  });
 
-  const box = document.getElementById('simResultBox');
-  if (!box) return;
-  box.innerHTML = `
-    <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
-      <span class="text-xs text-slate-400">Parcela Mensal (${months}x)</span>
-      <strong class="text-xl font-extrabold text-emerald-400">${formatBRL(res.installment)}</strong>
-    </div>
-    <div class="space-y-1.5 text-xs">
-      <div class="flex justify-between">
-        <span class="text-slate-400">Valor financiado (após entrada):</span>
-        <span class="font-semibold text-white">${formatBRL(financed)}</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-400">IOF calculado:</span>
-        <span class="font-semibold text-amber-300">${formatBRL(res.iof)}</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-400">Total de Juros Compostos:</span>
-        <span class="font-semibold text-rose-300">${formatBRL(res.totalInterest)}</span>
-      </div>
-      <div class="flex justify-between pt-1.5 border-t border-slate-700 text-sm">
-        <span class="text-slate-200 font-semibold">Total Final Pago (c/ entrada):</span>
-        <strong class="text-white">${formatBRL(grandTotal)}</strong>
-      </div>
-    </div>
-    <div class="p-2.5 rounded-lg text-[11px] leading-snug ${pctExtra > 25 ? 'bg-rose-500/20 text-rose-200 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-200 border border-emerald-500/30'}">
-      <strong>Conselheiro:</strong> ${verdict}
-    </div>
-  `;
-}
+  document.getElementById('spendingLimitSlider')?.addEventListener('input', e => {
+    state.settings.spendingLimitPct = parseInt(e.target.value, 10) || 75;
+    saveState(state);
+    renderSaldoTab(state);
+  });
+
+  document.getElementById('investmentGoalInput')?.addEventListener('input', e => {
+    const val = parseMoney(e.target.value);
+    if (Number.isFinite(val) && val >= 25) {
+      state.settings.investmentGoal = val;
+      saveState(state);
+      renderSaldoTab(state);
+      renderComprasTab(state);
+    }
+  });
+
+  document.getElementById('expenseCategoryFilter')?.addEventListener('change', e => {
+    state.expenseCategoryFilter = e.target.value;
+    saveState(state);
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
+
+  document.getElementById('expensePaymentFilter')?.addEventListener('change', e => {
+    state.expensePaymentFilter = e.target.value;
+    saveState(state);
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
+
+  document.getElementById('btnAddIncome')?.addEventListener('click', () => openIncomeModal());
+  document.getElementById('btnAddCard')?.addEventListener('click', () => openCardModal());
+  document.getElementById('btnAddExpense')?.addEventListener('click', () => openExpenseModal());
+  document.getElementById('btnAddExpenseFromMes')?.addEventListener('click', () => openExpenseModal());
+  document.getElementById('btnAddPurchase')?.addEventListener('click', () => openPurchaseModal());
+  document.getElementById('btnAddNegotiation')?.addEventListener('click', () => openNegotiationModal());
+
+  ['simPrincipal', 'simDownPayment', 'simInstallments', 'simRate', 'simHasIof'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', renderSimulator);
+      el.addEventListener('change', renderSimulator);
+    }
+  });
+
+  document.getElementById('btnCloseModal')?.addEventListener('click', closeModal);
+  document.getElementById('modalBackdrop')?.addEventListener('click', e => {
+    if (e.target.id === 'modalBackdrop') closeModal();
+  });
+  document.getElementById('modalForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    if (currentModalSubmit) {
+      const fd = new FormData(e.target);
+      const fn = currentModalSubmit;
+      closeModal();
+      fn(fd);
+    }
+  });
+
+  document.body.addEventListener('click', e => {
+    const monthBtn = e.target.closest('[data-select-month]');
+    if (monthBtn) {
+      state.activeMonth = monthBtn.dataset.selectMonth;
+      commitAndRender();
+      return;
+    }
+
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const id = btn.dataset.id;
+
+    if (action === 'edit-income') {
+      const item = state.incomes.find(i => i.id === id);
+      if (item) openIncomeModal(item);
+    } else if (action === 'delete-income') {
+      state.incomes = state.incomes.filter(i => i.id !== id);
+      commitAndRender('Receita removida.');
+    } else if (action === 'edit-card') {
+      const item = state.cards.find(c => c.id === id);
+      if (item) openCardModal(item);
+    } else if (action === 'delete-card') {
+      state.cards = state.cards.filter(c => c.id !== id);
+      state.expenses = state.expenses.map(x => x.cardId === id ? { ...x, cardId: '' } : x);
+      commitAndRender('Cartão removido.');
+    } else if (action === 'edit-expense') {
+      const item = state.expenses.find(x => x.id === id);
+      if (item) openExpenseModal(item);
+    } else if (action === 'edit-next-invoice') {
+      const item = state.expenses.find(x => x.id === id);
+      if (item) openQuickMonthInvoiceModal(item);
+    } else if (action === 'delete-expense') {
+      const item = state.expenses.find(x => x.id === id);
+      if (item) openDeleteExpenseModal(item);
+    } else if (action === 'pay-expense-debt') {
+      state.expenses = state.expenses.map(x =>
+        (x.id === id && x.remainingMonths > 0) ? { ...x, remainingMonths: x.remainingMonths - 1 } : x
+      );
+      commitAndRender('Parcela registrada! Projeção atualizada.');
+    } else if (action === 'edit-purchase') {
+      const item = state.futurePurchases.find(x => x.id === id);
+      if (item) openPurchaseModal(item);
+    } else if (action === 'delete-purchase') {
+      state.futurePurchases = state.futurePurchases.filter(x => x.id !== id);
+      commitAndRender('Compra futura removida.');
+    } else if (action === 'deposit-purchase') {
+      state.futurePurchases = state.futurePurchases.map(x =>
+        x.id === id ? { ...x, saved: Math.min(x.price, x.saved + 100) } : x
+      );
+      commitAndRender('+ R$ 100,00 guardado na meta!');
+    } else if (action === 'toggle-purchase-done') {
+      let markedDone = false;
+      state.futurePurchases = state.futurePurchases.map(x => {
+        if (x.id !== id) return x;
+        markedDone = !x.purchased;
+        return {
+          ...x,
+          purchased: markedDone,
+          purchasedAt: markedDone ? new Date().toLocaleDateString('pt-BR') : null
+        };
+      });
+      commitAndRender(markedDone ? 'Compra marcada como realizada! Parabéns!' : 'Compra movida de volta para pendentes.');
+    } else if (action === 'edit-negotiation') {
+      const item = state.negotiations.find(x => x.id === id);
+      if (item) openNegotiationModal(item);
+    } else if (action === 'delete-negotiation') {
+      state.negotiations = state.negotiations.filter(x => x.id !== id);
+      commitAndRender('Negociação removida.');
+    } else if (action === 'pay-negotiation') {
+      state.negotiations = state.negotiations.map(x => {
+        if (x.id === id && x.paidInstallments < x.totalInstallments) {
+          const next = x.paidInstallments + 1;
+          return { ...x, paidInstallments: next, status: next >= x.totalInstallments ? 'Quitada' : 'Em andamento' };
+        }
+        return x;
+      });
+      commitAndRender('Parcela do Serasa registrada como paga!');
+    } else if (action === 'settle-negotiation') {
+      state.negotiations = state.negotiations.map(x =>
+        x.id === id ? { ...x, paidInstallments: x.totalInstallments, status: 'Quitada' } : x
+      );
+      commitAndRender('Dívida quitada! Fluxo mensal liberado.');
+    }
+  });
+
+  renderAll();
+});
