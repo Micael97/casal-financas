@@ -746,7 +746,7 @@ function renderCardWatermark(theme) {
 }
 
 function renderDespesasTab(appState) {
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
+  const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
   const nextKey = shiftMonthKey(activeKey, 1);
   const activeLabel = formatMonthLabel(activeKey, false);
   const nextLabel = formatMonthLabel(nextKey, false);
@@ -999,13 +999,13 @@ function renderDespesasTab(appState) {
               <p class="text-base font-extrabold tabular-nums ${(isPaidThisMonth || isDebtEnded) ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap justify-end">
-              <button type="button" data-action="toggle-expense-paid" data-id="${exp.id}" class="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${
+              <button type="button" data-action="toggle-expense-paid" data-id="${escapeHtml(exp.id)}" class="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap cursor-pointer select-none ${
                 isPaidThisMonth
                   ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-emerald-600 dark:border-emerald-500 shadow-xs'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300'
               }" title="${isPaidThisMonth ? `Desmarcar pago em ${escapeHtml(activeLabel)}` : `Marcar como pago em ${escapeHtml(activeLabel)}`}">
-                <i data-lucide="check" class="w-3.5 h-3.5"></i>
-                <span>${isPaidThisMonth ? 'Pago' : 'Pagar'}</span>
+                <i data-lucide="check" class="w-3.5 h-3.5 pointer-events-none"></i>
+                <span class="pointer-events-none">${isPaidThisMonth ? 'Pago' : 'Pagar'}</span>
               </button>
               <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="h-8 px-2.5 inline-flex items-center rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/30 transition whitespace-nowrap" title="Definir valor de outro mês / próxima fatura">
                 Próx. Fatura
