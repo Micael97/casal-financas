@@ -9,6 +9,245 @@ const IDB_STORE = 'state_store';
 const IDB_KEY = 'main_state';
 const VALID_TABS = ['saldo', 'despesas', 'mes', 'meta', 'compras', 'negociacoes'];
 
+const BANK_CARD_THEMES = [
+  {
+    id: 'nubank',
+    label: 'Nubank',
+    mark: 'nu',
+    markClass: 'lowercase tracking-tighter text-2xl font-black leading-none',
+    tier: 'gold',
+    dotColor: '#820AD1',
+    gradient: 'linear-gradient(135deg, #9b22f2 0%, #820AD1 55%, #5b0596 100%)',
+    isLight: false,
+    keywords: ['nubank', 'nu bank', 'roxinho', 'ultravioleta', 'nu ']
+  },
+  {
+    id: 'sicredi',
+    label: 'Sicredi',
+    mark: 'Sicredi',
+    markClass: 'tracking-tight text-lg font-extrabold leading-none',
+    tier: 'crédito',
+    dotColor: '#3FA110',
+    gradient: 'linear-gradient(135deg, #4cb818 0%, #3FA110 55%, #1d5e10 100%)',
+    isLight: false,
+    keywords: ['sicredi']
+  },
+  {
+    id: 'neon',
+    label: 'Neon',
+    mark: 'neon',
+    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
+    tier: 'crédito',
+    dotColor: '#0099E5',
+    gradient: 'linear-gradient(135deg, #00d2ff 0%, #0099e5 55%, #005bb5 100%)',
+    isLight: false,
+    keywords: ['neon']
+  },
+  {
+    id: 'mercadopago',
+    label: 'Mercado Pago',
+    mark: 'mercado pago',
+    markClass: 'lowercase tracking-tight text-base font-extrabold leading-none',
+    tier: 'crédito',
+    dotColor: '#009EE3',
+    gradient: 'linear-gradient(135deg, #009ee3 0%, #005ea8 55%, #0a1f44 100%)',
+    isLight: false,
+    keywords: ['mercado pago', 'mercadopago', 'mercado livre', 'mp']
+  },
+  {
+    id: 'inter',
+    label: 'Inter',
+    mark: 'inter',
+    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
+    tier: 'gold',
+    dotColor: '#FF7A00',
+    gradient: 'linear-gradient(135deg, #ff9429 0%, #ff7a00 55%, #c95100 100%)',
+    isLight: false,
+    keywords: ['inter', 'banco inter']
+  },
+  {
+    id: 'itau',
+    label: 'Itaú',
+    mark: 'itaú',
+    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
+    tier: 'click',
+    dotColor: '#EC7000',
+    gradient: 'linear-gradient(135deg, #ff7b00 0%, #ec7000 52%, #003399 135%)',
+    isLight: false,
+    keywords: ['itau', 'itaú', 'personnalite', 'personnalité', 'uniclass', 'iti']
+  },
+  {
+    id: 'bradesco',
+    label: 'Bradesco',
+    mark: 'bradesco',
+    markClass: 'lowercase tracking-tight text-lg font-extrabold leading-none',
+    tier: 'crédito',
+    dotColor: '#CC092F',
+    gradient: 'linear-gradient(135deg, #e61c42 0%, #cc092f 55%, #7f041d 100%)',
+    isLight: false,
+    keywords: ['bradesco', 'elo nanquim', 'bradescard']
+  },
+  {
+    id: 'santander',
+    label: 'Santander',
+    mark: 'Santander',
+    markClass: 'tracking-tight text-lg font-extrabold leading-none',
+    tier: 'sx',
+    dotColor: '#EC0000',
+    gradient: 'linear-gradient(135deg, #ff2424 0%, #ec0000 55%, #940000 100%)',
+    isLight: false,
+    keywords: ['santander', 'way', 'free']
+  },
+  {
+    id: 'bb',
+    label: 'Banco do Brasil',
+    mark: 'BB',
+    markClass: 'tracking-tight text-xl font-black leading-none text-[#F8D117]',
+    tier: 'ourocard',
+    dotColor: '#003882',
+    gradient: 'linear-gradient(135deg, #0046a3 0%, #003882 58%, #001f4d 100%)',
+    isLight: false,
+    keywords: ['banco do brasil', 'ourocard', 'bb']
+  },
+  {
+    id: 'caixa',
+    label: 'Caixa',
+    mark: 'CAIXA',
+    markClass: 'tracking-wide text-lg font-black leading-none',
+    tier: 'crédito',
+    dotColor: '#005CA9',
+    gradient: 'linear-gradient(135deg, #0077cc 0%, #005ca9 58%, #003466 100%)',
+    isLight: false,
+    keywords: ['caixa', 'cef']
+  },
+  {
+    id: 'c6',
+    label: 'C6 Bank',
+    mark: 'C6 BANK',
+    markClass: 'tracking-widest text-sm font-extrabold leading-none',
+    tier: 'carbon',
+    dotColor: '#18181B',
+    gradient: 'linear-gradient(135deg, #27272a 0%, #141417 58%, #09090b 100%)',
+    isLight: false,
+    keywords: ['c6', 'c6 bank', 'carbon']
+  },
+  {
+    id: 'picpay',
+    label: 'PicPay',
+    mark: 'PicPay',
+    markClass: 'tracking-tight text-lg font-extrabold leading-none',
+    tier: 'card',
+    dotColor: '#11C76F',
+    gradient: 'linear-gradient(135deg, #21c25e 0%, #11a34a 55%, #08662d 100%)',
+    isLight: false,
+    keywords: ['picpay', 'pic pay']
+  },
+  {
+    id: 'xp',
+    label: 'XP',
+    mark: 'XP',
+    markClass: 'tracking-wider text-xl font-black leading-none',
+    tier: 'infinite',
+    dotColor: '#0F172A',
+    gradient: 'linear-gradient(135deg, #1f2937 0%, #0f172a 58%, #020617 100%)',
+    isLight: false,
+    keywords: ['xp', 'rico']
+  },
+  {
+    id: 'btg',
+    label: 'BTG Pactual',
+    mark: 'BTG',
+    markClass: 'tracking-wider text-lg font-black leading-none',
+    tier: 'black',
+    dotColor: '#0B1F3A',
+    gradient: 'linear-gradient(135deg, #16335b 0%, #0b1f3a 58%, #040d1a 100%)',
+    isLight: false,
+    keywords: ['btg', 'pactual']
+  },
+  {
+    id: 'will',
+    label: 'Will Bank',
+    mark: 'will',
+    markClass: 'lowercase tracking-tight text-2xl font-black leading-none',
+    tier: 'crédito',
+    dotColor: '#F5C400',
+    gradient: 'linear-gradient(135deg, #ffe033 0%, #f5c400 60%, #d4a300 100%)',
+    isLight: true,
+    keywords: ['will', 'will bank']
+  },
+  {
+    id: 'pagbank',
+    label: 'PagBank',
+    mark: 'PagBank',
+    markClass: 'tracking-tight text-lg font-extrabold leading-none',
+    tier: 'crédito',
+    dotColor: '#00A868',
+    gradient: 'linear-gradient(135deg, #00b872 0%, #008a56 55%, #004f31 100%)',
+    isLight: false,
+    keywords: ['pagbank', 'pagseguro']
+  },
+  {
+    id: 'pan',
+    label: 'Banco Pan',
+    mark: 'PAN',
+    markClass: 'tracking-wider text-lg font-black leading-none',
+    tier: 'crédito',
+    dotColor: '#0095DB',
+    gradient: 'linear-gradient(135deg, #00b2ff 0%, #0082d6 55%, #004a80 100%)',
+    isLight: false,
+    keywords: ['pan', 'banco pan']
+  },
+  {
+    id: 'next',
+    label: 'Next',
+    mark: 'next',
+    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
+    tier: 'crédito',
+    dotColor: '#00C853',
+    gradient: 'linear-gradient(135deg, #00e65c 0%, #00b248 58%, #006b2b 100%)',
+    isLight: false,
+    keywords: ['next']
+  },
+  {
+    id: 'padrao',
+    label: 'Outro / Padrão',
+    mark: '',
+    markClass: 'tracking-tight text-base font-extrabold leading-none',
+    tier: 'crédito',
+    dotColor: '#475569',
+    gradient: 'linear-gradient(135deg, #334155 0%, #1e293b 58%, #0f172a 100%)',
+    isLight: false,
+    keywords: []
+  }
+];
+
+function resolveCardTheme(card) {
+  const defaultTheme = BANK_CARD_THEMES[BANK_CARD_THEMES.length - 1];
+  if (!card) return defaultTheme;
+  const explicit = String(card.bank || '').trim().toLowerCase();
+  if (explicit && explicit !== 'auto') {
+    const found = BANK_CARD_THEMES.find(t => t.id === explicit);
+    if (found) return found;
+  }
+  const rawName = String(card.name || '').trim().toLowerCase();
+  if (!rawName) return defaultTheme;
+  const normalized = rawName.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const theme of BANK_CARD_THEMES) {
+    if (!theme.keywords || theme.keywords.length === 0) continue;
+    for (const kw of theme.keywords) {
+      const nkw = kw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      if (!nkw) continue;
+      if (nkw.length <= 4) {
+        const re = new RegExp('(^|[^a-z0-9])' + nkw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i');
+        if (re.test(normalized)) return theme;
+      } else if (normalized.includes(nkw)) {
+        return theme;
+      }
+    }
+  }
+  return defaultTheme;
+}
+
 function getDefaultCards() {
   return [
     { id: 'card-sicredi', name: 'Sicredi', owner: 'Casal', bankLimit: 1500, safeLimit: 800, closingDay: 10 },
@@ -130,7 +369,13 @@ function normalizeState(parsed) {
   const def = getDefaultState();
   if (!parsed || typeof parsed !== 'object') return def;
 
-  const cards = Array.isArray(parsed.cards) ? parsed.cards : getDefaultCards();
+  const cards = Array.isArray(parsed.cards)
+    ? parsed.cards.map(c => ({
+        bank: 'auto',
+        ...c,
+        bank: (c && c.bank) ? String(c.bank) : 'auto'
+      }))
+    : getDefaultCards();
   const incomes = Array.isArray(parsed.incomes)
     ? parsed.incomes.map(i => ({
         category: 'Salário',
