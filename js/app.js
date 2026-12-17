@@ -44,36 +44,101 @@ const INPUT_CLS = 'w-full px-3 py-2 rounded-xl border border-slate-200 dark:bord
 const LABEL_CLS = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
 
 function openIncomeModal(existing = null) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
+  const activeLabel = formatMonthLabel(activeKey, false);
+  const allMonths = getAvailableMonthKeys();
+  const selectedMonths = Array.isArray(existing?.months) ? existing.months : allMonths;
+  const currentCategory = existing?.category || 'Salário';
+
+  const categoryOptions = INCOME_CATEGORIES.map(opt =>
+    `<option value="${escapeHtml(opt.value)}" ${opt.value === currentCategory ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+  ).join('');
+
+  const monthCheckboxes = allMonths.map(mk => {
+    const checked = selectedMonths.includes(mk);
+    return `
+      <label class="cursor-pointer select-none">
+        <input type="checkbox" name="months" value="${mk}" ${checked ? 'checked' : ''} class="peer sr-only" />
+        <span class="flex items-center justify-center px-2 py-2 rounded-xl border text-xs font-semibold transition
+          border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300
+          hover:border-emerald-400 dark:hover:border-emerald-500/60
+          peer-checked:bg-emerald-600 peer-checked:dark:bg-emerald-500 peer-checked:text-white peer-checked:dark:text-slate-950 peer-checked:border-emerald-600 peer-checked:dark:border-emerald-500">
+          ${formatMonthLabel(mk, false)}
+        </span>
+      </label>
+    `;
+  }).join('');
+
   openModal(
     existing ? 'Editar Receita' : 'Nova Receita',
     `
       <div>
         <label class="${LABEL_CLS}">Descrição</label>
-        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Salário, Freelance..." class="${INPUT_CLS}" />
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Salário, Caju, Freelance, 13º..." class="${INPUT_CLS}" />
       </div>
+
       <div class="grid grid-cols-2 gap-3">
-        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
         <div>
-          <label class="${LABEL_CLS}">Valor Mensal (R$)</label>
-          <input name="amount" type="text" inputmode="decimal" required value="${existing?.amount ?? ''}" placeholder="0,00" class="${INPUT_CLS}" />
+          <label class="${LABEL_CLS}">Tipo de Receita</label>
+          <select name="category" class="${INPUT_CLS}">
+            ${categoryOptions}
+          </select>
+        </div>
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+      </div>
+
+      <div>
+        <label class="${LABEL_CLS}">Valor (R$)</label>
+        <input name="amount" type="text" inputmode="decimal" required value="${existing?.amount ?? ''}" placeholder="0,00" class="${INPUT_CLS}" />
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Meses em que entra (2027)</span>
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+            <button type="button" id="btnIncMonthsAll" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400 transition">Todos</button>
+            <button type="button" id="btnIncMonthsOnlyActive" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition">Só ${escapeHtml(activeLabel)}</button>
+            <button type="button" id="btnIncMonthsClear" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-rose-400 hover:text-rose-600 transition">Limpar</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          ${monthCheckboxes}
         </div>
       </div>
     `,
     fd => {
+      const checkedMonths = fd.getAll('months').filter(mk => /^\d{4}-\d{2}$/.test(String(mk)));
+      const usedFallback = checkedMonths.length === 0;
+      const finalMonths = usedFallback ? [activeKey] : Array.from(new Set(checkedMonths)).sort();
+
       const item = {
         id: existing ? existing.id : 'inc-' + Date.now(),
         name: String(fd.get('name')).trim(),
+        category: String(fd.get('category') || 'Salário'),
         owner: fd.get('owner'),
-        amount: Math.max(0, parseMoney(fd.get('amount')))
+        amount: Math.max(0, parseMoney(fd.get('amount'))),
+        months: finalMonths
       };
       if (existing) {
         state.incomes = state.incomes.map(i => i.id === existing.id ? item : i);
       } else {
         state.incomes.push(item);
       }
-      commitAndRender(existing ? 'Receita atualizada e salva!' : 'Receita adicionada e salva!');
+      const msg = usedFallback
+        ? `Nenhum mês marcado — receita aplicada em ${activeLabel}.`
+        : (existing ? 'Receita atualizada e salva!' : 'Receita adicionada e salva!');
+      commitAndRender(msg);
     }
   );
+
+  const setMonthsChecked = fn => {
+    document.querySelectorAll('#modalForm input[name="months"]').forEach(cb => {
+      cb.checked = fn(cb.value);
+    });
+  };
+  document.getElementById('btnIncMonthsAll')?.addEventListener('click', () => setMonthsChecked(() => true));
+  document.getElementById('btnIncMonthsOnlyActive')?.addEventListener('click', () => setMonthsChecked(v => v === activeKey));
+  document.getElementById('btnIncMonthsClear')?.addEventListener('click', () => setMonthsChecked(() => false));
 }
 
 function openCardModal(existing = null) {
