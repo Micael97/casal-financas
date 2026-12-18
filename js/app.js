@@ -1,696 +1,1524 @@
 /* ==========================================================================
-   js/data.js — Dados iniciais, cartões, persistência (localStorage + IndexedDB) e Backup JSON
+   js/app.js — Inicialização, eventos, modal polido de despesas e exclusão por mês
    ========================================================================== */
 
-const STORAGE_KEY = 'conselheiro_micael_adria_v2';
-const LEGACY_STORAGE_KEY = 'conselheiro_micael_adria_v1';
-const IDB_NAME = 'conselheiro_casal_db';
-const IDB_STORE = 'state_store';
-const IDB_KEY = 'main_state';
-const VALID_TABS = ['saldo', 'despesas', 'mes', 'meta', 'compras', 'negociacoes'];
+let state = loadState();
 
-const BANK_CARD_THEMES = [
-  {
-    id: 'nubank',
-    label: 'Nubank',
-    mark: 'nu',
-    markClass: 'lowercase tracking-tighter text-2xl font-black leading-none',
-    tier: 'gold',
-    network: 'mastercard',
-    hasChip: false,
-    hasContactless: false,
-    dotColor: '#820AD1',
-    gradient: 'linear-gradient(135deg, #8A05BE 0%, #820AD1 55%, #6606A8 100%)',
-    isLight: false,
-    keywords: ['nubank', 'nu bank', 'roxinho', 'ultravioleta', 'nu ']
-  },
-  {
-    id: 'sicredi',
-    label: 'Sicredi',
-    mark: 'Sicredi',
-    markClass: 'tracking-tight text-lg font-extrabold leading-none',
-    tier: 'internacional',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#3AA829',
-    gradient: 'linear-gradient(135deg, #52c43a 0%, #3aa829 55%, #23881a 100%)',
-    isLight: false,
-    keywords: ['sicredi']
-  },
-  {
-    id: 'neon',
-    label: 'Neon',
-    mark: 'neon',
-    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
-    tier: '',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#00B8EE',
-    gradient: 'linear-gradient(125deg, #009dff 0%, #00c4ea 58%, #00e2d6 100%)',
-    isLight: false,
-    keywords: ['neon']
-  },
-  {
-    id: 'mercadopago',
-    label: 'Mercado Pago',
-    mark: 'mercado pago',
-    markClass: 'lowercase tracking-tight text-base font-extrabold leading-none',
-    tier: '',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#1E232B',
-    gradient: 'linear-gradient(145deg, #313744 0%, #1d2129 52%, #111318 100%)',
-    isLight: false,
-    keywords: ['mercado pago', 'mercadopago', 'mercado livre', 'mp']
-  },
-  {
-    id: 'inter',
-    label: 'Inter',
-    mark: 'inter',
-    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
-    tier: 'gold',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#FF7A00',
-    gradient: 'linear-gradient(135deg, #ff9429 0%, #ff7a00 55%, #c95100 100%)',
-    isLight: false,
-    keywords: ['inter', 'banco inter']
-  },
-  {
-    id: 'itau',
-    label: 'Itaú',
-    mark: 'itaú',
-    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
-    tier: 'click',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#EC7000',
-    gradient: 'linear-gradient(135deg, #ff7b00 0%, #ec7000 52%, #003399 135%)',
-    isLight: false,
-    keywords: ['itau', 'itaú', 'personnalite', 'personnalité', 'uniclass', 'iti']
-  },
-  {
-    id: 'bradesco',
-    label: 'Bradesco',
-    mark: 'bradesco',
-    markClass: 'lowercase tracking-tight text-lg font-extrabold leading-none',
-    tier: 'crédito',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#CC092F',
-    gradient: 'linear-gradient(135deg, #e61c42 0%, #cc092f 55%, #7f041d 100%)',
-    isLight: false,
-    keywords: ['bradesco', 'elo nanquim', 'bradescard']
-  },
-  {
-    id: 'santander',
-    label: 'Santander',
-    mark: 'Santander',
-    markClass: 'tracking-tight text-lg font-extrabold leading-none',
-    tier: 'sx',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#EC0000',
-    gradient: 'linear-gradient(135deg, #ff2424 0%, #ec0000 55%, #940000 100%)',
-    isLight: false,
-    keywords: ['santander', 'way', 'free']
-  },
-  {
-    id: 'bb',
-    label: 'Banco do Brasil',
-    mark: 'BB',
-    markClass: 'tracking-tight text-xl font-black leading-none text-[#F8D117]',
-    tier: 'ourocard',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#003882',
-    gradient: 'linear-gradient(135deg, #0046a3 0%, #003882 58%, #001f4d 100%)',
-    isLight: false,
-    keywords: ['banco do brasil', 'ourocard', 'bb']
-  },
-  {
-    id: 'caixa',
-    label: 'Caixa',
-    mark: 'CAIXA',
-    markClass: 'tracking-wide text-lg font-black leading-none',
-    tier: 'crédito',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#005CA9',
-    gradient: 'linear-gradient(135deg, #0077cc 0%, #005ca9 58%, #003466 100%)',
-    isLight: false,
-    keywords: ['caixa', 'cef']
-  },
-  {
-    id: 'c6',
-    label: 'C6 Bank',
-    mark: 'C6 BANK',
-    markClass: 'tracking-widest text-sm font-extrabold leading-none',
-    tier: 'carbon',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#18181B',
-    gradient: 'linear-gradient(135deg, #27272a 0%, #141417 58%, #09090b 100%)',
-    isLight: false,
-    keywords: ['c6', 'c6 bank', 'carbon']
-  },
-  {
-    id: 'picpay',
-    label: 'PicPay',
-    mark: 'PicPay',
-    markClass: 'tracking-tight text-lg font-extrabold leading-none',
-    tier: 'card',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#11C76F',
-    gradient: 'linear-gradient(135deg, #21c25e 0%, #11a34a 55%, #08662d 100%)',
-    isLight: false,
-    keywords: ['picpay', 'pic pay']
-  },
-  {
-    id: 'xp',
-    label: 'XP',
-    mark: 'XP',
-    markClass: 'tracking-wider text-xl font-black leading-none',
-    tier: 'infinite',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#0F172A',
-    gradient: 'linear-gradient(135deg, #1f2937 0%, #0f172a 58%, #020617 100%)',
-    isLight: false,
-    keywords: ['xp', 'rico']
-  },
-  {
-    id: 'btg',
-    label: 'BTG Pactual',
-    mark: 'BTG',
-    markClass: 'tracking-wider text-lg font-black leading-none',
-    tier: 'black',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#0B1F3A',
-    gradient: 'linear-gradient(135deg, #16335b 0%, #0b1f3a 58%, #040d1a 100%)',
-    isLight: false,
-    keywords: ['btg', 'pactual']
-  },
-  {
-    id: 'will',
-    label: 'Will Bank',
-    mark: 'will',
-    markClass: 'lowercase tracking-tight text-2xl font-black leading-none',
-    tier: 'crédito',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#F5C400',
-    gradient: 'linear-gradient(135deg, #ffe033 0%, #f5c400 60%, #d4a300 100%)',
-    isLight: true,
-    keywords: ['will', 'will bank']
-  },
-  {
-    id: 'pagbank',
-    label: 'PagBank',
-    mark: 'PagBank',
-    markClass: 'tracking-tight text-lg font-extrabold leading-none',
-    tier: 'crédito',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#00A868',
-    gradient: 'linear-gradient(135deg, #00b872 0%, #008a56 55%, #004f31 100%)',
-    isLight: false,
-    keywords: ['pagbank', 'pagseguro']
-  },
-  {
-    id: 'pan',
-    label: 'Banco Pan',
-    mark: 'PAN',
-    markClass: 'tracking-wider text-lg font-black leading-none',
-    tier: 'crédito',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#0095DB',
-    gradient: 'linear-gradient(135deg, #00b2ff 0%, #0082d6 55%, #004a80 100%)',
-    isLight: false,
-    keywords: ['pan', 'banco pan']
-  },
-  {
-    id: 'next',
-    label: 'Next',
-    mark: 'next',
-    markClass: 'lowercase tracking-tight text-xl font-black leading-none',
-    tier: 'crédito',
-    network: 'visa',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#00C853',
-    gradient: 'linear-gradient(135deg, #00e65c 0%, #00b248 58%, #006b2b 100%)',
-    isLight: false,
-    keywords: ['next']
-  },
-  {
-    id: 'padrao',
-    label: 'Outro / Padrão',
-    mark: '',
-    markClass: 'tracking-tight text-base font-extrabold leading-none',
-    tier: 'crédito',
-    network: 'mastercard',
-    hasChip: true,
-    hasContactless: true,
-    dotColor: '#475569',
-    gradient: 'linear-gradient(135deg, #334155 0%, #1e293b 58%, #0f172a 100%)',
-    isLight: false,
-    keywords: []
-  }
-];
+window.getAppState = () => state;
+window.applyRemoteState = remoteState => {
+  const currentTheme = state?.settings?.theme || 'light';
+  state = normalizeState(remoteState);
+  if (!remoteState?.settings?.theme) state.settings.theme = currentTheme;
+  saveState(state, { skipCloud: true });
+  renderAll();
+};
 
-function resolveCardTheme(card) {
-  const defaultTheme = BANK_CARD_THEMES[BANK_CARD_THEMES.length - 1];
-  if (!card) return defaultTheme;
-  const explicit = String(card.bank || '').trim().toLowerCase();
-  if (explicit && explicit !== 'auto') {
-    const found = BANK_CARD_THEMES.find(t => t.id === explicit);
-    if (found) return found;
-  }
-  const rawName = String(card.name || '').trim().toLowerCase();
-  if (!rawName) return defaultTheme;
-  const normalized = rawName.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  for (const theme of BANK_CARD_THEMES) {
-    if (!theme.keywords || theme.keywords.length === 0) continue;
-    for (const kw of theme.keywords) {
-      const nkw = kw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-      if (!nkw) continue;
-      if (nkw.length <= 4) {
-        const re = new RegExp('(^|[^a-z0-9])' + nkw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i');
-        if (re.test(normalized)) return theme;
-      } else if (normalized.includes(nkw)) {
-        return theme;
-      }
-    }
-  }
-  return defaultTheme;
+function commitAndRender(toastMsg) {
+  // Salva ANTES de renderizar para nunca perder alterações
+  saveState(state);
+  renderAll();
+  if (toastMsg) showToast(toastMsg);
 }
 
-function getDefaultCards() {
-  return [
-    { id: 'card-sicredi', name: 'Sicredi', owner: 'Casal', bankLimit: 1500, safeLimit: 800, closingDay: 10 },
-    { id: 'card-neon', name: 'Neon', owner: 'Micael', bankLimit: 3000, safeLimit: 1200, closingDay: 15 },
-    { id: 'card-mp', name: 'Mercado Pago', owner: 'Adria', bankLimit: 700, safeLimit: 400, closingDay: 8 }
-  ];
-}
-
-function getDefaultState() {
-  const defaultMonth = typeof getDefaultMonthKey === 'function' ? getDefaultMonthKey() : '2027-01';
-  return {
-    activeTab: 'saldo',
-    activeProfile: 'Casal', // 'Casal' | 'Micael' | 'Adria'
-    activeMonth: defaultMonth,
-    expenseCategoryFilter: 'all',
-    expensePaymentFilter: 'all',
-    expenseSearch: '',
-    bannerDismissed: false,
-    lastSavedAt: null,
-    settings: {
-      investmentGoal: 250,
-      spendingLimitPct: 75,
-      strategy: 'avalanche', // 'avalanche' | 'snowball'
-      theme: 'light',
-      jointDeposits: {},
-      profilePhotos: {
-        Casal: '',
-        Micael: '',
-        Adria: ''
-      }
-    },
-    cards: getDefaultCards(),
-    incomes: [
-      { id: 'inc-1', name: 'Salário Micael', owner: 'Micael', category: 'Salário', amount: 3400, months: getAvailableMonthKeys() },
-      { id: 'inc-2', name: 'Salário Adria', owner: 'Adria', category: 'Salário', amount: 2800, months: getAvailableMonthKeys() },
-      { id: 'inc-3', name: 'Renda Extra Casal', owner: 'Casal', category: 'Renda Extra', amount: 450, months: getAvailableMonthKeys() }
-    ],
-    expenses: [
-      { id: 'exp-1', name: 'Aluguel e Condomínio', owner: 'Casal', category: 'Fixa', paymentMethod: 'Pix', cardId: '', amount: 1550, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 1600, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-2', name: 'Mercado e Feira', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-sicredi', amount: 1180, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 980, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-3', name: 'Cartão Rotativo / Fatura Parcelada', owner: 'Micael', category: 'Dívida', paymentMethod: 'Cartão', cardId: 'card-neon', amount: 920, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 0, isDebt: true, remainingMonths: 7, interestRate: 9.8, hasIof: true },
-      { id: 'exp-4', name: 'Delivery e Lazer Fim de Semana', owner: 'Casal', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 640, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 300, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-5', name: 'Empréstimo Pessoal Banco', owner: 'Adria', category: 'Dívida', paymentMethod: 'Boleto', cardId: '', amount: 580, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 0, isDebt: true, remainingMonths: 4, interestRate: 4.2, hasIof: true },
-      { id: 'exp-6', name: 'Transporte e Combustível', owner: 'Micael', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 480, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 450, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-7', name: 'Luz, Água e Internet', owner: 'Casal', category: 'Fixa', paymentMethod: 'Boleto', cardId: '', amount: 460, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 480, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-8', name: 'Assinaturas e Apps', owner: 'Adria', category: 'Variável', paymentMethod: 'Cartão', cardId: 'card-mp', amount: 220, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 100, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false },
-      { id: 'exp-9', name: 'Saúde e Farmácia', owner: 'Adria', category: 'Variável', paymentMethod: 'Pix', cardId: '', amount: 190, monthlyAmounts: {}, excludedMonths: [], startMonth: '2027-01', endMonth: '', limit: 220, isDebt: false, remainingMonths: 0, interestRate: 0, hasIof: false }
-    ],
-    negotiations: [
-      {
-        id: 'neg-1',
-        creditor: 'Cartão Banco Digital (Serasa)',
-        owner: 'Micael',
-        originalAmount: 3800,
-        negotiatedAmount: 1080,
-        totalInstallments: 6,
-        paidInstallments: 4,
-        interestRate: 2.9,
-        hasIof: true,
-        status: 'Em andamento'
-      },
-      {
-        id: 'neg-2',
-        creditor: 'Loja de Departamento (Serasa)',
-        owner: 'Adria',
-        originalAmount: 1950,
-        negotiatedAmount: 640,
-        totalInstallments: 4,
-        paidInstallments: 3,
-        interestRate: 1.9,
-        hasIof: true,
-        status: 'Em andamento'
-      },
-      {
-        id: 'neg-3',
-        creditor: 'Financeira Crédito Pessoal (Serasa)',
-        owner: 'Casal',
-        originalAmount: 5400,
-        negotiatedAmount: 2150,
-        totalInstallments: 10,
-        paidInstallments: 1,
-        interestRate: 3.5,
-        hasIof: true,
-        status: 'Em andamento'
-      }
-    ],
-    futurePurchases: [
-      { id: 'pur-1', name: 'Máquina de Lavar 12kg', owner: 'Casal', priority: 'Alta', price: 2200, saved: 400, purchased: false, purchasedAt: null, purchaseMode: 'save' },
-      { id: 'pur-2', name: 'Curso de Especialização', owner: 'Adria', priority: 'Alta', price: 1200, saved: 350, purchased: false, purchasedAt: null, purchaseMode: 'save' },
-      { id: 'pur-3', name: 'Notebook para Trabalho', owner: 'Micael', priority: 'Média', price: 3500, saved: 300, purchased: false, purchasedAt: null, purchaseMode: 'save' },
-      { id: 'pur-4', name: 'Viagem de Fim de Ano', owner: 'Casal', priority: 'Baixa', price: 3000, saved: 250, purchased: false, purchasedAt: null, purchaseMode: 'save' }
-    ]
-  };
-}
-
-function sanitizeMonthlyAmounts(rawObj) {
-  const clean = {};
-  if (!rawObj || typeof rawObj !== 'object') return clean;
-  Object.keys(rawObj).forEach(k => {
-    if (/^\d{4}-\d{2}$/.test(k) && k >= '2027-01' && k <= '2027-12') {
-      const v = Number(rawObj[k]);
-      if (Number.isFinite(v) && v >= 0) clean[k] = v;
-    }
-  });
-  return clean;
-}
-
-function sanitizeExcludedMonths(rawArr) {
-  if (!Array.isArray(rawArr)) return [];
-  const valid = rawArr.filter(k => /^\d{4}-\d{2}$/.test(String(k)) && k >= '2027-01' && k <= '2027-12');
-  return Array.from(new Set(valid));
-}
-
-function sanitizeIncomeMonths(rawArr) {
-  if (!Array.isArray(rawArr)) return typeof getAvailableMonthKeys === 'function' ? getAvailableMonthKeys() : [];
-  const valid = rawArr.filter(k => /^\d{4}-\d{2}$/.test(String(k)) && k >= '2027-01' && k <= '2027-12');
-  return Array.from(new Set(valid)).sort();
-}
-
-function normalizeState(parsed) {
-  const def = getDefaultState();
-  if (!parsed || typeof parsed !== 'object') return def;
-
-  const cards = Array.isArray(parsed.cards)
-    ? parsed.cards.map(c => ({
-        bank: 'auto',
-        ...c,
-        bank: (c && c.bank) ? String(c.bank) : 'auto'
-      }))
-    : getDefaultCards();
-  const incomes = Array.isArray(parsed.incomes)
-    ? parsed.incomes.map(i => ({
-        category: 'Salário',
-        ...i,
-        category: (i && i.category) ? String(i.category) : 'Salário',
-        months: sanitizeIncomeMonths(i && i.months)
-      }))
-    : def.incomes;
-  const negotiations = Array.isArray(parsed.negotiations) ? parsed.negotiations : def.negotiations;
-  const futurePurchases = Array.isArray(parsed.futurePurchases)
-    ? parsed.futurePurchases.map(p => ({
-        purchased: false,
-        purchasedAt: null,
-        purchaseMode: 'save',
-        purchaseCardId: '',
-        purchaseCardName: '',
-        purchaseInstallments: 0,
-        purchaseInstallmentAmount: 0,
-        purchaseStartMonth: '',
-        linkedExpenseId: '',
-        ...p,
-        purchased: Boolean(p && p.purchased),
-        purchasedAt: (p && p.purchased && p.purchasedAt) ? String(p.purchasedAt) : null,
-        purchaseMode: (p && p.purchaseMode === 'card') ? 'card' : 'save',
-        purchaseCardId: (p && p.purchaseCardId) ? String(p.purchaseCardId) : '',
-        purchaseCardName: (p && p.purchaseCardName) ? String(p.purchaseCardName) : '',
-        purchaseInstallments: Math.max(0, parseInt(p && p.purchaseInstallments, 10) || 0),
-        purchaseInstallmentAmount: Math.max(0, Number(p && p.purchaseInstallmentAmount) || 0),
-        purchaseStartMonth: (p && /^\d{4}-\d{2}$/.test(String(p.purchaseStartMonth || '')) && p.purchaseStartMonth >= '2027-01' && p.purchaseStartMonth <= '2027-12')
-          ? p.purchaseStartMonth
-          : '',
-        linkedExpenseId: (p && p.linkedExpenseId) ? String(p.linkedExpenseId) : ''
-      }))
-    : def.futurePurchases;
-  const expenses = Array.isArray(parsed.expenses)
-    ? parsed.expenses.map(e => ({
-        paymentMethod: 'Pix',
-        cardId: '',
-        startMonth: '2027-01',
-        endMonth: '',
-        excludedMonths: [],
-        paidMonths: [],
-        monthlyAmounts: {},
-        ...e,
-        startMonth: (e && /^\d{4}-\d{2}$/.test(String(e.startMonth || '')) && e.startMonth >= '2027-01' && e.startMonth <= '2027-12')
-          ? e.startMonth
-          : '2027-01',
-        endMonth: (e && /^\d{4}-\d{2}$/.test(String(e.endMonth || '')) && e.endMonth >= '2027-01' && e.endMonth <= '2027-12')
-          ? e.endMonth
-          : '',
-        excludedMonths: sanitizeExcludedMonths(e && e.excludedMonths),
-        paidMonths: sanitizeExcludedMonths(e && e.paidMonths),
-        monthlyAmounts: sanitizeMonthlyAmounts(e && e.monthlyAmounts)
-      }))
-    : def.expenses;
-
-  const safeMonth = typeof clampMonthKey === 'function'
-    ? clampMonthKey(parsed.activeMonth || def.activeMonth)
-    : '2027-01';
-
-  const safeTab = VALID_TABS.includes(parsed.activeTab) ? parsed.activeTab : def.activeTab;
-
-  return {
-    activeTab: safeTab,
-    activeProfile: ['Casal', 'Micael', 'Adria'].includes(parsed.activeProfile) ? parsed.activeProfile : def.activeProfile,
-    activeMonth: safeMonth,
-    expenseCategoryFilter: parsed.expenseCategoryFilter || 'all',
-    expensePaymentFilter: parsed.expensePaymentFilter || 'all',
-    expenseSearch: typeof parsed.expenseSearch === 'string' ? parsed.expenseSearch : '',
-    bannerDismissed: Boolean(parsed.bannerDismissed),
-    lastSavedAt: parsed.lastSavedAt || null,
-    cards,
-    incomes,
-    expenses,
-    negotiations,
-    futurePurchases,
-    settings: {
-      ...def.settings,
-      ...(parsed.settings || {}),
-      jointDeposits: sanitizeMonthlyAmounts(parsed.settings && parsed.settings.jointDeposits),
-      profilePhotos: {
-        ...def.settings.profilePhotos,
-        ...((parsed.settings && parsed.settings.profilePhotos) || {})
-      }
-    }
-  };
-}
-
-/* --- Espelho em IndexedDB para evitar perda de dados --- */
-function openStateDB() {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') return reject(new Error('No IndexedDB'));
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function saveStateToIndexedDB(appState) {
+function safeRun(label, fn) {
   try {
-    openStateDB().then(db => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(JSON.stringify(appState), IDB_KEY);
-    }).catch(() => {});
-  } catch (e) {
-    // Ignora caso IndexedDB esteja indisponível
+    fn();
+  } catch (err) {
+    console.error('[Finanças do Casal] Erro em ' + label + ':', err);
   }
 }
 
-function loadStateFromIndexedDB(callback) {
-  try {
-    openStateDB().then(db => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
-      req.onsuccess = () => {
-        if (req.result) {
-          try {
-            callback(normalizeState(JSON.parse(req.result)));
-          } catch (e) {
-            callback(null);
+function renderAll() {
+  safeRun('updateHeaderAndTabs', () => updateHeaderAndTabs(state));
+  safeRun('renderSaldoTab', () => renderSaldoTab(state));
+  safeRun('renderDespesasTab', () => renderDespesasTab(state));
+  safeRun('renderMesTab', () => renderMesTab(state));
+  safeRun('renderMetaTab', () => renderMetaTab(state));
+  safeRun('renderComprasTab', () => renderComprasTab(state));
+  safeRun('renderNegociacoesTab', () => renderNegociacoesTab(state));
+  safeRun('renderSimulator', () => renderSimulator());
+  safeRun('lucide', () => { if (window.lucide) lucide.createIcons(); });
+}
+
+const INPUT_CLS = 'w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm';
+const LABEL_CLS = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
+
+function openIncomeModal(existing = null) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
+  const activeLabel = formatMonthLabel(activeKey, false);
+  const allMonths = getAvailableMonthKeys();
+  const selectedMonths = Array.isArray(existing?.months) ? existing.months : allMonths;
+  const currentCategory = existing?.category || 'Salário';
+
+  const categoryOptions = INCOME_CATEGORIES.map(opt =>
+    `<option value="${escapeHtml(opt.value)}" ${opt.value === currentCategory ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+  ).join('');
+
+  const monthCheckboxes = allMonths.map(mk => {
+    const checked = selectedMonths.includes(mk);
+    return `
+      <label class="cursor-pointer select-none">
+        <input type="checkbox" name="months" value="${mk}" ${checked ? 'checked' : ''} class="peer sr-only" />
+        <span class="flex items-center justify-center px-2 py-2 rounded-xl border text-xs font-semibold transition
+          border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300
+          hover:border-emerald-400 dark:hover:border-emerald-500/60
+          peer-checked:bg-emerald-600 peer-checked:dark:bg-emerald-500 peer-checked:text-white peer-checked:dark:text-slate-950 peer-checked:border-emerald-600 peer-checked:dark:border-emerald-500">
+          ${formatMonthLabel(mk, false)}
+        </span>
+      </label>
+    `;
+  }).join('');
+
+  openModal(
+    existing ? 'Editar Receita' : 'Nova Receita',
+    `
+      <div>
+        <label class="${LABEL_CLS}">Descrição</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Salário, Caju, Freelance, 13º..." class="${INPUT_CLS}" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Tipo de Receita</label>
+          <select name="category" class="${INPUT_CLS}">
+            ${categoryOptions}
+          </select>
+        </div>
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+      </div>
+
+      <div>
+        <label class="${LABEL_CLS}">Valor (R$)</label>
+        <input name="amount" type="text" inputmode="decimal" required value="${existing?.amount ?? ''}" placeholder="0,00" class="${INPUT_CLS}" />
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Meses em que entra (2027)</span>
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+            <button type="button" id="btnIncMonthsAll" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400 transition">Todos</button>
+            <button type="button" id="btnIncMonthsOnlyActive" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition">Só ${escapeHtml(activeLabel)}</button>
+            <button type="button" id="btnIncMonthsClear" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-rose-400 hover:text-rose-600 transition">Limpar</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          ${monthCheckboxes}
+        </div>
+      </div>
+    `,
+    fd => {
+      const checkedMonths = fd.getAll('months').filter(mk => /^\d{4}-\d{2}$/.test(String(mk)));
+      const usedFallback = checkedMonths.length === 0;
+      const finalMonths = usedFallback ? [activeKey] : Array.from(new Set(checkedMonths)).sort();
+
+      const item = {
+        id: existing ? existing.id : 'inc-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        category: String(fd.get('category') || 'Salário'),
+        owner: fd.get('owner'),
+        amount: Math.max(0, parseMoney(fd.get('amount'))),
+        months: finalMonths
+      };
+      if (existing) {
+        state.incomes = state.incomes.map(i => i.id === existing.id ? item : i);
+      } else {
+        state.incomes.push(item);
+      }
+      const msg = usedFallback
+        ? `Nenhum mês marcado — receita aplicada em ${activeLabel}.`
+        : (existing ? 'Receita atualizada e salva!' : 'Receita adicionada e salva!');
+      commitAndRender(msg);
+    }
+  );
+
+  const setMonthsChecked = fn => {
+    document.querySelectorAll('#modalForm input[name="months"]').forEach(cb => {
+      cb.checked = fn(cb.value);
+    });
+  };
+  document.getElementById('btnIncMonthsAll')?.addEventListener('click', () => setMonthsChecked(() => true));
+  document.getElementById('btnIncMonthsOnlyActive')?.addEventListener('click', () => setMonthsChecked(v => v === activeKey));
+  document.getElementById('btnIncMonthsClear')?.addEventListener('click', () => setMonthsChecked(() => false));
+}
+
+function openCardModal(existing = null) {
+  const currentBank = existing?.bank || 'auto';
+  const bankOptions = [
+    `<option value="auto" ${currentBank === 'auto' ? 'selected' : ''}>Automático (pelo nome)</option>`,
+    ...(typeof BANK_CARD_THEMES !== 'undefined'
+      ? BANK_CARD_THEMES.map(t => `<option value="${t.id}" ${currentBank === t.id ? 'selected' : ''}>${escapeHtml(t.label)}</option>`)
+      : [])
+  ].join('');
+  const initTheme = typeof resolveCardTheme === 'function'
+    ? resolveCardTheme({ name: existing?.name || '', bank: currentBank })
+    : { label: 'Cartão', mark: '', markClass: 'text-base font-extrabold', tier: 'crédito', gradient: 'linear-gradient(135deg, #334155 0%, #0f172a 100%)', isLight: false };
+
+  openModal(
+    existing ? 'Editar Cartão' : 'Novo Cartão',
+    `
+      <div id="modalCardPreview" class="bank-card ${initTheme.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3.5 flex items-center justify-between gap-2" style="background: ${initTheme.gradient};">
+        <div class="relative z-10 flex items-center gap-2.5 min-w-0">
+          <div id="modalCardPreviewLogo">${typeof renderBankLogoSvg === 'function' ? renderBankLogoSvg(initTheme, existing?.name || 'Seu Cartão') : escapeHtml(initTheme.label)}</div>
+          <div id="modalCardPreviewChipWrap" class="flex items-center gap-1.5">
+            ${initTheme.hasChip ? '<div class="bank-card-chip" aria-hidden="true"></div>' : ''}
+            ${initTheme.hasContactless && typeof renderContactlessSvg === 'function' ? renderContactlessSvg(initTheme.isLight) : ''}
+          </div>
+        </div>
+        <div class="relative z-10 flex items-center gap-2 shrink-0">
+          <span id="modalCardPreviewTier" class="text-[10px] font-semibold lowercase opacity-85">${escapeHtml(initTheme.tier || '')}</span>
+          <div id="modalCardPreviewNet">${typeof renderCardNetworkBadge === 'function' ? renderCardNetworkBadge(initTheme.network, initTheme.isLight) : ''}</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Nome do Cartão / Banco</label>
+          <input name="name" id="modalCardNameInput" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Nubank, Sicredi, Neon..." class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Visual do Banco</label>
+          <select name="bank" id="modalCardBankSelect" class="${INPUT_CLS}">
+            ${bankOptions}
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Dia de Fechamento</label>
+          <input name="closingDay" type="number" min="1" max="31" value="${existing?.closingDay ?? 10}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Limite do Banco (R$)</label>
+          <input name="bankLimit" type="text" inputmode="decimal" required value="${existing?.bankLimit ?? ''}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Teto Seguro Casal (R$/mês)</label>
+          <input name="safeLimit" type="text" inputmode="decimal" value="${existing?.safeLimit ?? 0}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+    `,
+    fd => {
+      const item = {
+        id: existing ? existing.id : 'card-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        bank: String(fd.get('bank') || 'auto'),
+        owner: fd.get('owner'),
+        closingDay: Math.min(31, Math.max(1, parseInt(fd.get('closingDay'), 10) || 10)),
+        bankLimit: Math.max(0, parseMoney(fd.get('bankLimit'))),
+        safeLimit: Math.max(0, parseMoney(fd.get('safeLimit')))
+      };
+      if (existing) {
+        state.cards = state.cards.map(c => c.id === existing.id ? item : c);
+      } else {
+        state.cards.push(item);
+      }
+      commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salvo!');
+    }
+  );
+
+  const updatePreview = () => {
+    if (typeof resolveCardTheme !== 'function') return;
+    const nameVal = document.getElementById('modalCardNameInput')?.value || '';
+    const bankVal = document.getElementById('modalCardBankSelect')?.value || 'auto';
+    const t = resolveCardTheme({ name: nameVal, bank: bankVal });
+    const box = document.getElementById('modalCardPreview');
+    const logo = document.getElementById('modalCardPreviewLogo');
+    const chipWrap = document.getElementById('modalCardPreviewChipWrap');
+    const tier = document.getElementById('modalCardPreviewTier');
+    const net = document.getElementById('modalCardPreviewNet');
+    if (!box || !logo || !chipWrap || !tier || !net) return;
+    box.style.background = t.gradient;
+    box.className = `bank-card ${t.isLight ? 'bank-card-light text-slate-900' : 'text-white'} px-4 py-3.5 flex items-center justify-between gap-2`;
+    logo.innerHTML = typeof renderBankLogoSvg === 'function' ? renderBankLogoSvg(t, nameVal.trim() || 'Seu Cartão') : escapeHtml(t.label);
+    chipWrap.innerHTML = `${t.hasChip ? '<div class="bank-card-chip" aria-hidden="true"></div>' : ''}${t.hasContactless && typeof renderContactlessSvg === 'function' ? renderContactlessSvg(t.isLight) : ''}`;
+    tier.textContent = t.tier || '';
+    net.innerHTML = typeof renderCardNetworkBadge === 'function' ? renderCardNetworkBadge(t.network, t.isLight) : '';
+  };
+  document.getElementById('modalCardNameInput')?.addEventListener('input', updatePreview);
+  document.getElementById('modalCardBankSelect')?.addEventListener('change', updatePreview);
+}
+
+function openExpenseModal(existing = null) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
+  const nextKey = shiftMonthKey(activeKey, 1);
+  const activeLabel = formatMonthLabel(activeKey, false);
+  const cat = existing?.category || 'Variável';
+  const method = existing?.paymentMethod || 'Pix';
+  const selectedCardId = existing?.cardId || (state.cards[0]?.id || '');
+
+  const isExistingSingleMonth = Boolean(
+    existing && !existing.isDebt && existing.startMonth && existing.endMonth && existing.startMonth === existing.endMonth
+  );
+  // Para nova despesa Variável, o padrão é "Somente neste mês" (evita repetir sem querer nos meses seguintes)
+  const defaultRecurrence = existing
+    ? (isExistingSingleMonth ? 'once' : 'monthly')
+    : (cat === 'Fixa' ? 'monthly' : 'once');
+
+  const currentMonthValue = existing ? getExpenseAmountForMonth(existing, activeKey) : '';
+  const existingNextOverride = (existing?.monthlyAmounts && Object.prototype.hasOwnProperty.call(existing.monthlyAmounts, nextKey))
+    ? existing.monthlyAmounts[nextKey]
+    : '';
+
+  const cardOptions = (state.cards || []).map(c =>
+    `<option value="${c.id}" ${c.id === selectedCardId ? 'selected' : ''}>${escapeHtml(c.name)} (Limite ${formatBRL(c.bankLimit)})</option>`
+  ).join('');
+
+  const monthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === nextKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
+  const debtStartMonth = existing?.startMonth || activeKey;
+  const startMonthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === debtStartMonth ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
+  const hasAdvancedValues = Boolean((existing?.limit || 0) > 0 || existingNextOverride !== '');
+
+  openModal(
+    existing ? `Editar Despesa (${activeLabel})` : `Nova Despesa (${activeLabel})`,
+    `
+      <div>
+        <label class="${LABEL_CLS}">Descrição</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Academia, Fatura Sicredi, Mercado..." class="${INPUT_CLS}" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Valor em ${escapeHtml(activeLabel)} (R$)</label>
+          <input name="amount" type="text" inputmode="decimal" required value="${currentMonthValue}" placeholder="Ex: 150,00" class="${INPUT_CLS}" />
+        </div>
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Tipo / Categoria</label>
+          <select name="category" id="modalExpCategory" class="${INPUT_CLS}">
+            <option value="Variável" ${cat === 'Variável' ? 'selected' : ''}>Variável / Avulsa</option>
+            <option value="Fixa" ${cat === 'Fixa' ? 'selected' : ''}>Fixa (Todo mês)</option>
+            <option value="Dívida" ${cat === 'Dívida' ? 'selected' : ''}>Dívida Parcelada</option>
+          </select>
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Forma de Pagamento</label>
+          <select name="paymentMethod" id="modalPaymentMethod" class="${INPUT_CLS}">
+            <option value="Pix" ${method === 'Pix' ? 'selected' : ''}>Pix</option>
+            <option value="Cartão" ${method === 'Cartão' ? 'selected' : ''}>Cartão</option>
+            <option value="Boleto" ${method === 'Boleto' ? 'selected' : ''}>Boleto</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="modalCardWrapper" class="${method === 'Cartão' ? '' : 'hidden'}">
+        <label class="${LABEL_CLS}">Qual Cartão?</label>
+        <select name="cardId" class="${INPUT_CLS}">
+          <option value="">Outro / Não vinculado</option>
+          ${cardOptions}
+        </select>
+      </div>
+
+      <!-- Recorrência (só aparece para Fixa ou Variável) -->
+      <div id="modalRecurrenceBox" class="${cat === 'Dívida' ? 'hidden' : ''} p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Repetição nos meses de 2027:</p>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input type="radio" name="recurrence" value="once" ${defaultRecurrence === 'once' ? 'checked' : ''} class="accent-emerald-500" />
+            <span>Somente ${escapeHtml(activeLabel)}</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input type="radio" name="recurrence" value="monthly" ${defaultRecurrence === 'monthly' ? 'checked' : ''} class="accent-emerald-500" />
+            <span>Todo mês (${escapeHtml(activeLabel)}+)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Dívida Parcelada (só aparece quando escolher Dívida Parcelada) -->
+      <div id="modalDebtBox" class="${cat === 'Dívida' ? '' : 'hidden'} p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-500/30 space-y-3">
+        <p class="text-xs font-bold text-amber-900 dark:text-amber-200">Detalhes da Dívida Parcelada (encerra automaticamente):</p>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mês de Início</label>
+            <select name="startMonth" class="${INPUT_CLS}">
+              ${startMonthOptions}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Parcelas</label>
+            <input name="remainingMonths" id="modalRemainingMonths" type="number" min="1" max="120" value="${existing?.isDebt ? (existing.remainingMonths || 1) : 1}" class="${INPUT_CLS}" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Juros (% a.m.)</label>
+            <input name="interestRate" type="text" inputmode="decimal" value="${existing?.interestRate ?? 0}" class="${INPUT_CLS}" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+          <input name="hasIof" type="checkbox" ${existing?.hasIof ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 rounded" />
+          <span>Incide IOF (0,38% + 0,0082% ao dia)</span>
+        </label>
+      </div>
+
+      <!-- Opções Avançadas (recolhido para manter a tela limpa) -->
+      <details ${hasAdvancedValues ? 'open' : ''} class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-3 py-2.5">
+        <summary class="text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer select-none">
+          Opções avançadas (Limite ideal / Valor diferente em outro mês)
+        </summary>
+        <div class="mt-3 space-y-3">
+          <div>
+            <label class="${LABEL_CLS}">Limite Ideal / Teto Mensal (R$, 0 = sem teto)</label>
+            <input name="limit" type="text" inputmode="decimal" value="${existing?.limit ?? 0}" class="${INPUT_CLS}" />
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-500/30 space-y-2">
+            <p class="text-[11px] font-bold text-indigo-900 dark:text-indigo-200">Definir valor diferente em outro mês (opcional):</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-medium text-indigo-800 dark:text-indigo-300 mb-1">Mês</label>
+                <select name="nextInvoiceMonth" id="modalNextInvoiceMonth" class="${INPUT_CLS}">
+                  ${monthOptions}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-indigo-800 dark:text-indigo-300 mb-1">Valor (R$)</label>
+                <input name="nextInvoiceAmount" id="modalNextInvoiceAmount" type="text" inputmode="decimal" value="${existingNextOverride}" placeholder="Ex: 300,00" class="${INPUT_CLS}" />
+              </div>
+            </div>
+          </div>
+
+          ${existing ? `
+            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input name="applyAsDefault" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+              <span>Usar este valor como padrão nos outros meses</span>
+            </label>
+          ` : ''}
+        </div>
+      </details>
+    `,
+    fd => {
+      const category = String(fd.get('category') || 'Variável');
+      const paymentMethod = String(fd.get('paymentMethod') || 'Pix');
+      const cardId = paymentMethod === 'Cartão' ? String(fd.get('cardId') || '') : '';
+      const isDebt = category === 'Dívida';
+      const recurrence = String(fd.get('recurrence') || (category === 'Fixa' ? 'monthly' : 'once'));
+      const rem = Math.max(1, parseInt(fd.get('remainingMonths'), 10) || 1);
+
+      const currentVal = Math.max(0, parseMoney(fd.get('amount')));
+      const applyAsDefault = !existing || fd.get('applyAsDefault') === 'on';
+
+      const monthlyAmounts = { ...(existing?.monthlyAmounts || {}) };
+      monthlyAmounts[activeKey] = currentVal;
+
+      const nextMonthChosen = String(fd.get('nextInvoiceMonth') || '');
+      const nextAmountRaw = String(fd.get('nextInvoiceAmount') ?? '').trim();
+      let hasExplicitNextMonth = false;
+      if (nextMonthChosen && nextAmountRaw !== '') {
+        monthlyAmounts[nextMonthChosen] = Math.max(0, parseMoney(nextAmountRaw));
+        hasExplicitNextMonth = true;
+      }
+
+      const baseAmount = applyAsDefault ? currentVal : (existing?.amount ?? currentVal);
+
+      // Define início e fim conforme a escolha do usuário
+      let startMonth = existing?.startMonth || activeKey;
+      let endMonth = existing?.endMonth || '';
+
+      if (isDebt) {
+        startMonth = clampMonthKey(fd.get('startMonth') || activeKey);
+        endMonth = '';
+      } else if (recurrence === 'once') {
+        startMonth = activeKey;
+        endMonth = hasExplicitNextMonth && nextMonthChosen > activeKey ? nextMonthChosen : activeKey;
+      } else {
+        // Todo mês a partir do mês atual (ou mantém o startMonth original se já existia)
+        startMonth = existing ? (existing.startMonth || '2027-01') : activeKey;
+        // Se estava marcada como única antes e mudou para "Todo mês", limpa o endMonth
+        if (isExistingSingleMonth) endMonth = '';
+      }
+
+      // Garante que o mês atual não fique preso em excludedMonths ao salvar/editar
+      const excludedMonths = (existing?.excludedMonths || []).filter(m => m !== activeKey);
+      const paidMonths = Array.isArray(existing?.paidMonths) ? existing.paidMonths : [];
+
+      const item = {
+        id: existing ? existing.id : 'exp-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        owner: fd.get('owner'),
+        category,
+        paymentMethod,
+        cardId,
+        amount: baseAmount,
+        monthlyAmounts,
+        excludedMonths,
+        paidMonths,
+        limit: Math.max(0, parseMoney(fd.get('limit'))),
+        isDebt,
+        startMonth,
+        endMonth,
+        remainingMonths: isDebt ? rem : 0,
+        interestRate: isDebt ? Math.max(0, parseMoney(fd.get('interestRate'))) : 0,
+        hasIof: isDebt ? fd.get('hasIof') === 'on' : false
+      };
+
+      if (existing) {
+        state.expenses = state.expenses.map(e => e.id === existing.id ? item : e);
+      } else {
+        state.expenses.push(item);
+      }
+      commitAndRender(existing ? 'Despesa atualizada e salva!' : 'Despesa adicionada e salva!');
+    }
+  );
+
+  // Mostrar/ocultar seletor de cartão
+  const pmSel = document.getElementById('modalPaymentMethod');
+  const cardWrap = document.getElementById('modalCardWrapper');
+  if (pmSel && cardWrap) {
+    pmSel.addEventListener('change', () => {
+      cardWrap.classList.toggle('hidden', pmSel.value !== 'Cartão');
+    });
+  }
+
+  // Alternar blocos visíveis conforme Categoria (Fixa / Variável / Dívida)
+  const catSel = document.getElementById('modalExpCategory');
+  const debtBox = document.getElementById('modalDebtBox');
+  const recBox = document.getElementById('modalRecurrenceBox');
+  if (catSel && debtBox && recBox) {
+    catSel.addEventListener('change', () => {
+      const isDebtCat = catSel.value === 'Dívida';
+      debtBox.classList.toggle('hidden', !isDebtCat);
+      recBox.classList.toggle('hidden', isDebtCat);
+      if (!existing && !isDebtCat) {
+        const targetVal = catSel.value === 'Fixa' ? 'monthly' : 'once';
+        const radio = document.querySelector(`input[name="recurrence"][value="${targetVal}"]`);
+        if (radio) radio.checked = true;
+      }
+    });
+  }
+
+  // Ao trocar o mês da próxima fatura no modal, carregar valor já salvo daquele mês
+  const nextMonthSel = document.getElementById('modalNextInvoiceMonth');
+  const nextAmtInput = document.getElementById('modalNextInvoiceAmount');
+  if (nextMonthSel && nextAmtInput && existing) {
+    nextMonthSel.addEventListener('change', () => {
+      const mk = nextMonthSel.value;
+      if (existing.monthlyAmounts && Object.prototype.hasOwnProperty.call(existing.monthlyAmounts, mk)) {
+        nextAmtInput.value = existing.monthlyAmounts[mk];
+      } else {
+        nextAmtInput.value = '';
+      }
+    });
+  }
+}
+
+function openDeleteExpenseModal(expense) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
+  const activeLabel = formatMonthLabel(activeKey, false);
+  const fullLabel = formatMonthLabel(activeKey, true);
+
+  openModal(
+    `Excluir "${expense.name}"`,
+    `
+      <div class="space-y-3 text-sm text-slate-700 dark:text-slate-300">
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Escolha como deseja excluir esta despesa a partir de <strong class="text-slate-900 dark:text-slate-100">${escapeHtml(fullLabel)}</strong>:
+        </p>
+
+        <div class="flex flex-col gap-2">
+          <button type="button" id="btnDelExpOnlyThis" class="w-full text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-indigo-400 dark:hover:border-indigo-400 transition">
+            <span class="block text-xs font-bold text-slate-900 dark:text-slate-100">Somente este mês (${escapeHtml(activeLabel)})</span>
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Remove apenas de ${escapeHtml(activeLabel)}. Os outros meses continuam intactos.</span>
+          </button>
+
+          <button type="button" id="btnDelExpFromHere" class="w-full text-left p-3 rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50/70 dark:bg-amber-950/25 hover:border-amber-400 transition">
+            <span class="block text-xs font-bold text-amber-900 dark:text-amber-200">Deste mês (${escapeHtml(activeLabel)}) até o último (Dez/27)</span>
+            <span class="block text-[11px] text-amber-700 dark:text-amber-300/80 mt-0.5">Mantém os meses anteriores e apaga de ${escapeHtml(activeLabel)} em diante.</span>
+          </button>
+
+          <button type="button" id="btnDelExpAll" class="w-full text-left p-3 rounded-xl border border-rose-200 dark:border-rose-500/40 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-500 transition">
+            <span class="block text-xs font-bold text-rose-700 dark:text-rose-300">Todas (apagar de todos os meses)</span>
+            <span class="block text-[11px] text-rose-600/90 dark:text-rose-300/80 mt-0.5">Exclui definitivamente esta despesa de todo o planejamento.</span>
+          </button>
+        </div>
+      </div>
+    `,
+    () => {}
+  );
+
+  // Esconde o botão padrão "Salvar", pois a ação acontece ao clicar na opção desejada
+  const submitBtn = document.querySelector('#modalForm button[type="submit"]');
+  if (submitBtn) submitBtn.classList.add('hidden');
+
+  // 1. Somente este mês
+  document.getElementById('btnDelExpOnlyThis')?.addEventListener('click', () => {
+    const isSingleThisMonth = !expense.isDebt && expense.startMonth === activeKey && expense.endMonth === activeKey;
+    if (isSingleThisMonth) {
+      state.expenses = state.expenses.filter(x => x.id !== expense.id);
+    } else {
+      state.expenses = state.expenses.map(x => {
+        if (x.id !== expense.id) return x;
+        const excluded = Array.from(new Set([...(x.excludedMonths || []), activeKey]));
+        const monthlyAmounts = { ...(x.monthlyAmounts || {}) };
+        delete monthlyAmounts[activeKey];
+        return { ...x, excludedMonths: excluded, monthlyAmounts };
+      });
+    }
+    closeModal();
+    commitAndRender(`"${expense.name}" removida somente de ${activeLabel}.`);
+  });
+
+  // 2. Deste mês até o último
+  document.getElementById('btnDelExpFromHere')?.addEventListener('click', () => {
+    const start = expense.startMonth || '2027-01';
+    if (activeKey <= start) {
+      state.expenses = state.expenses.filter(x => x.id !== expense.id);
+    } else {
+      const prevMonth = shiftMonthKeyRaw(activeKey, -1);
+      state.expenses = state.expenses.map(x => {
+        if (x.id !== expense.id) return x;
+        const monthlyAmounts = {};
+        Object.keys(x.monthlyAmounts || {}).forEach(mk => {
+          if (mk < activeKey) monthlyAmounts[mk] = x.monthlyAmounts[mk];
+        });
+        if (x.isDebt) {
+          const newRem = Math.max(0, diffMonths(start, activeKey));
+          return { ...x, remainingMonths: newRem, monthlyAmounts };
+        }
+        return { ...x, endMonth: prevMonth, monthlyAmounts };
+      });
+    }
+    closeModal();
+    commitAndRender(`"${expense.name}" removida de ${activeLabel} até Dez/27.`);
+  });
+
+  // 3. Todas
+  document.getElementById('btnDelExpAll')?.addEventListener('click', () => {
+    state.expenses = state.expenses.filter(x => x.id !== expense.id);
+    closeModal();
+    commitAndRender(`"${expense.name}" removida de todos os meses.`);
+  });
+}
+
+function openQuickMonthInvoiceModal(expense) {
+  const activeKey = state.activeMonth || getDefaultMonthKey();
+  const nextKey = shiftMonthKey(activeKey, 1);
+  const existingNextVal = (expense.monthlyAmounts && Object.prototype.hasOwnProperty.call(expense.monthlyAmounts, nextKey))
+    ? expense.monthlyAmounts[nextKey]
+    : getExpenseAmountForMonth(expense, nextKey);
+
+  const monthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === nextKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
+  openModal(
+    `Valor por Mês — ${expense.name}`,
+    `
+      <p class="text-xs text-slate-600 dark:text-slate-300">
+        Defina um valor específico para qualquer mês (ex.: janeiro R$ 100 e fevereiro R$ 300). O restante dos meses continua usando o valor padrão (${formatBRL(expense.amount)}).
+      </p>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Mês da Fatura</label>
+          <select name="targetMonth" id="quickTargetMonth" class="${INPUT_CLS}">
+            ${monthOptions}
+          </select>
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Valor nesse Mês (R$)</label>
+          <input name="targetAmount" id="quickTargetAmount" type="text" inputmode="decimal" required value="${existingNextVal}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+    `,
+    fd => {
+      const mk = String(fd.get('targetMonth') || nextKey);
+      const val = Math.max(0, parseMoney(fd.get('targetAmount')));
+      state.expenses = state.expenses.map(e => {
+        if (e.id !== expense.id) return e;
+        const monthlyAmounts = { ...(e.monthlyAmounts || {}), [mk]: val };
+        const excludedMonths = (e.excludedMonths || []).filter(m => m !== mk);
+        let endMonth = e.endMonth || '';
+        if (!e.isDebt && endMonth && mk > endMonth) endMonth = mk;
+        return { ...e, monthlyAmounts, excludedMonths, endMonth };
+      });
+      commitAndRender(`Fatura de ${formatMonthLabel(mk, false)} salva (${formatBRL(val)})!`);
+    }
+  );
+
+  const sel = document.getElementById('quickTargetMonth');
+  const inp = document.getElementById('quickTargetAmount');
+  if (sel && inp) {
+    sel.addEventListener('change', () => {
+      inp.value = getExpenseAmountForMonth(expense, sel.value);
+    });
+  }
+}
+
+function openPurchaseModal(existing = null) {
+  const prio = existing?.priority || 'Média';
+  const mode = existing?.purchaseMode === 'card' ? 'card' : 'save';
+  openModal(
+    existing ? 'Editar Compra Futura' : 'Nova Compra Futura',
+    `
+      <div>
+        <label class="${LABEL_CLS}">O que desejam comprar?</label>
+        <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="Ex: Geladeira, Viagem, Notebook..." class="${INPUT_CLS}" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Prioridade</label>
+          <select name="priority" class="${INPUT_CLS}">
+            <option value="Alta" ${prio === 'Alta' ? 'selected' : ''}>Alta</option>
+            <option value="Média" ${prio === 'Média' ? 'selected' : ''}>Média</option>
+            <option value="Baixa" ${prio === 'Baixa' ? 'selected' : ''}>Baixa</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="${LABEL_CLS}">Modo de Compra Planejado</label>
+        <select name="purchaseMode" class="${INPUT_CLS}">
+          <option value="save" ${mode === 'save' ? 'selected' : ''}>Guardar dinheiro (Comprar à vista)</option>
+          <option value="card" ${mode === 'card' ? 'selected' : ''}>Comprar no Cartão (Parcelado / 1x)</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Valor Estimado (R$)</label>
+          <input name="price" type="text" inputmode="decimal" required value="${existing?.price ?? ''}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Valor Já Guardado (R$)</label>
+          <input name="saved" type="text" inputmode="decimal" value="${existing?.saved ?? 0}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      ${existing ? `
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          <input name="purchased" type="checkbox" ${existing.purchased ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 rounded" />
+          <span>Compra já realizada</span>
+        </label>
+      ` : ''}
+    `,
+    fd => {
+      const isPurchased = existing ? fd.get('purchased') === 'on' : false;
+      const chosenMode = fd.get('purchaseMode') === 'card' ? 'card' : 'save';
+      const item = {
+        id: existing ? existing.id : 'pur-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        owner: fd.get('owner'),
+        priority: fd.get('priority'),
+        price: Math.max(1, parseMoney(fd.get('price')) || 1),
+        saved: Math.max(0, parseMoney(fd.get('saved'))),
+        purchased: isPurchased,
+        purchasedAt: isPurchased ? (existing?.purchasedAt || new Date().toLocaleDateString('pt-BR')) : null,
+        purchaseMode: chosenMode,
+        purchaseCardId: existing?.purchaseCardId || '',
+        purchaseCardName: existing?.purchaseCardName || '',
+        purchaseInstallments: existing?.purchaseInstallments || 0,
+        purchaseInstallmentAmount: existing?.purchaseInstallmentAmount || 0,
+        purchaseStartMonth: existing?.purchaseStartMonth || '',
+        linkedExpenseId: existing?.linkedExpenseId || ''
+      };
+      if (existing) {
+        state.futurePurchases = state.futurePurchases.map(p => p.id === existing.id ? item : p);
+      } else {
+        state.futurePurchases.push(item);
+      }
+      commitAndRender(existing ? 'Compra futura atualizada!' : 'Compra futura adicionada!');
+    }
+  );
+}
+
+function openBuyPurchaseCardModal(purchase) {
+  const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
+  const cards = state.cards || [];
+  const defaultCardId = purchase.purchaseCardId && cards.some(c => c.id === purchase.purchaseCardId)
+    ? purchase.purchaseCardId
+    : (cards[0]?.id || '');
+
+  const cardOptions = cards.map(c => {
+    const usage = computeCardUsage(c, state.expenses, activeKey);
+    return `<option value="${escapeHtml(c.id)}" ${c.id === defaultCardId ? 'selected' : ''}>${escapeHtml(c.name)} (Livre: ${formatBRL(usage.remainingBankLimit)})</option>`;
+  }).join('');
+
+  const monthOptions = getAvailableMonthKeys(activeKey).map(mk =>
+    `<option value="${mk}" ${mk === activeKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
+  ).join('');
+
+  openModal(
+    `Comprar no Cartão — ${purchase.name}`,
+    `
+      <div class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/35 border border-purple-200 dark:border-purple-500/30 text-xs text-purple-900 dark:text-purple-200">
+        Ao confirmar, a compra será marcada como <strong>Comprada no Cartão</strong> e lançada automaticamente nas <strong>Despesas Casal</strong> com o número de parcelas escolhido.
+      </div>
+
+      <div>
+        <label class="${LABEL_CLS}">Qual Cartão?</label>
+        <select id="buyCardSelect" name="cardId" class="${INPUT_CLS}">
+          ${cards.length > 0 ? cardOptions : ''}
+          <option value="" ${cards.length === 0 ? 'selected' : ''}>Outro / Cartão não cadastrado</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Valor Total da Compra (R$)</label>
+          <input id="buyCardPrice" name="price" type="text" inputmode="decimal" required value="${purchase.price ?? ''}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Parcelas</label>
+          <input id="buyCardInstallments" name="installments" type="number" min="1" max="60" required value="${purchase.purchaseInstallments || 1}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] text-slate-500 dark:text-slate-400 mr-1">Parcelas rápidas:</span>
+        ${[1, 3, 6, 10, 12].map(n => `
+          <button type="button" data-card-inst-quick="${n}" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-purple-100 dark:hover:bg-purple-500/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer">${n}x</button>
+        `).join('')}
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <div>
+          <label class="${LABEL_CLS}">1ª Parcela</label>
+          <select id="buyCardStartMonth" name="startMonth" class="${INPUT_CLS}">
+            ${monthOptions}
+          </select>
+        </div>
+        ${ownerSelectHtml(purchase.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Juros (% a.m.)</label>
+          <input id="buyCardRate" name="interestRate" type="text" inputmode="decimal" value="0" class="${INPUT_CLS}" />
+        </div>
+      </div>
+
+      <div id="buyCardPreview" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-xs space-y-1"></div>
+    `,
+    fd => {
+      const cardId = String(fd.get('cardId') || '');
+      const cardObj = (state.cards || []).find(c => c.id === cardId) || null;
+      const totalVal = Math.max(0.01, parseMoney(fd.get('price')) || purchase.price || 1);
+      const installments = Math.min(60, Math.max(1, parseInt(fd.get('installments'), 10) || 1));
+      const startMonth = clampMonthKey(fd.get('startMonth') || activeKey);
+      const owner = String(fd.get('owner') || purchase.owner || state.activeProfile);
+      const rate = Math.max(0, parseMoney(fd.get('interestRate')));
+
+      const installmentVal = installments > 1 && rate > 0
+        ? Number(calcFinancing(totalVal, rate, installments, false).installment.toFixed(2))
+        : Number((totalVal / installments).toFixed(2));
+      const finalTotal = Number((installmentVal * installments).toFixed(2));
+
+      const expenseId = 'exp-' + Date.now();
+      const newExpense = installments === 1
+        ? {
+            id: expenseId,
+            name: purchase.name,
+            owner,
+            category: 'Variável',
+            paymentMethod: 'Cartão',
+            cardId,
+            amount: totalVal,
+            monthlyAmounts: { [startMonth]: totalVal },
+            excludedMonths: [],
+            paidMonths: [],
+            limit: 0,
+            isDebt: false,
+            startMonth,
+            endMonth: startMonth,
+            remainingMonths: 0,
+            interestRate: 0,
+            hasIof: false
           }
-        } else {
-          callback(null);
+        : {
+            id: expenseId,
+            name: purchase.name,
+            owner,
+            category: 'Dívida',
+            paymentMethod: 'Cartão',
+            cardId,
+            amount: installmentVal,
+            monthlyAmounts: {},
+            excludedMonths: [],
+            paidMonths: [],
+            limit: 0,
+            isDebt: true,
+            startMonth,
+            endMonth: '',
+            remainingMonths: installments,
+            interestRate: rate,
+            hasIof: false
+          };
+
+      state.expenses.push(newExpense);
+      state.futurePurchases = state.futurePurchases.map(p => {
+        if (p.id !== purchase.id) return p;
+        return {
+          ...p,
+          owner,
+          price: finalTotal,
+          purchased: true,
+          purchasedAt: new Date().toLocaleDateString('pt-BR'),
+          purchaseMode: 'card',
+          purchaseCardId: cardId,
+          purchaseCardName: cardObj ? cardObj.name : 'Cartão',
+          purchaseInstallments: installments,
+          purchaseInstallmentAmount: installmentVal,
+          purchaseStartMonth: startMonth,
+          linkedExpenseId: expenseId
+        };
+      });
+
+      const cardLabel = cardObj ? cardObj.name : 'Cartão';
+      commitAndRender(`"${purchase.name}" lançada no ${cardLabel} (${installments}x de ${formatBRL(installmentVal)}) nas Despesas!`);
+    }
+  );
+
+  const updateBuyCardPreview = () => {
+    const preview = document.getElementById('buyCardPreview');
+    if (!preview) return;
+    const price = Math.max(0, parseMoney(document.getElementById('buyCardPrice')?.value));
+    const inst = Math.min(60, Math.max(1, parseInt(document.getElementById('buyCardInstallments')?.value, 10) || 1));
+    const rate = Math.max(0, parseMoney(document.getElementById('buyCardRate')?.value));
+    const startMk = clampMonthKey(document.getElementById('buyCardStartMonth')?.value || activeKey);
+    const cardId = document.getElementById('buyCardSelect')?.value || '';
+    const cardObj = (state.cards || []).find(c => c.id === cardId) || null;
+
+    const instVal = inst > 1 && rate > 0
+      ? Number(calcFinancing(price, rate, inst, false).installment.toFixed(2))
+      : Number((price / inst).toFixed(2));
+    const totalWithRate = Number((instVal * inst).toFixed(2));
+    const endMk = shiftMonthKeyRaw(startMk, inst - 1);
+    const periodText = inst === 1
+      ? `Cobrança única em ${formatMonthLabel(startMk, false)}`
+      : `${formatMonthLabel(startMk, false)} até ${formatMonthLabel(endMk, false)} (encerra automaticamente)`;
+
+    let limitLine = '';
+    if (cardObj) {
+      const usage = computeCardUsage(cardObj, state.expenses, startMk);
+      const fits = totalWithRate <= usage.remainingBankLimit;
+      limitLine = `<div class="${fits ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${fits ? `Cabe no limite livre do ${escapeHtml(cardObj.name)} (${formatBRL(usage.remainingBankLimit)})` : `Atenção: ultrapassa o limite livre do ${escapeHtml(cardObj.name)} (${formatBRL(usage.remainingBankLimit)})`}</div>`;
+    }
+
+    preview.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-slate-600 dark:text-slate-400">Parcela nas Despesas:</span>
+        <strong class="text-sm font-extrabold text-purple-700 dark:text-purple-300">${inst}x de ${formatBRL(instVal)}</strong>
+      </div>
+      <div class="text-slate-500 dark:text-slate-400">${escapeHtml(periodText)}${rate > 0 && inst > 1 ? ` &bull; Total c/ juros: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(totalWithRate)}</strong>` : ''}</div>
+      ${limitLine}
+    `;
+  };
+
+  ['buyCardSelect', 'buyCardPrice', 'buyCardInstallments', 'buyCardStartMonth', 'buyCardRate'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', updateBuyCardPreview);
+      el.addEventListener('change', updateBuyCardPreview);
+    }
+  });
+  document.querySelectorAll('[data-card-inst-quick]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = document.getElementById('buyCardInstallments');
+      if (inp) {
+        inp.value = btn.dataset.cardInstQuick;
+        updateBuyCardPreview();
+      }
+    });
+  });
+  updateBuyCardPreview();
+}
+
+function openNegotiationModal(existing = null) {
+  openModal(
+    existing ? 'Editar Negociação Serasa' : 'Nova Negociação no Serasa',
+    `
+      <div>
+        <label class="${LABEL_CLS}">Credor / Instituição (Serasa)</label>
+        <input name="creditor" required value="${escapeHtml(existing?.creditor || '')}" placeholder="Ex: Banco X, Loja Y..." class="${INPUT_CLS}" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        ${ownerSelectHtml(existing?.owner, state.activeProfile)}
+        <div>
+          <label class="${LABEL_CLS}">Valor Original (R$)</label>
+          <input name="originalAmount" type="text" inputmode="decimal" required value="${existing?.originalAmount ?? ''}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Valor Negociado (R$)</label>
+          <input name="negotiatedAmount" type="text" inputmode="decimal" required value="${existing?.negotiatedAmount ?? ''}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Juros do Acordo (% a.m.)</label>
+          <input name="interestRate" type="text" inputmode="decimal" value="${existing?.interestRate ?? 2.5}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="${LABEL_CLS}">Total de Parcelas</label>
+          <input name="totalInstallments" type="number" min="1" max="60" required value="${existing?.totalInstallments ?? 6}" class="${INPUT_CLS}" />
+        </div>
+        <div>
+          <label class="${LABEL_CLS}">Parcelas Já Pagas</label>
+          <input name="paidInstallments" type="number" min="0" max="60" value="${existing?.paidInstallments ?? 0}" class="${INPUT_CLS}" />
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+        <input name="hasIof" type="checkbox" ${existing ? (existing.hasIof ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-emerald-500 rounded" />
+        <span>Incide IOF (0,38% fixo + 0,0082% ao dia até 365 dias)</span>
+      </label>
+    `,
+    fd => {
+      const totalInst = Math.max(1, parseInt(fd.get('totalInstallments'), 10) || 1);
+      const paidInst = Math.min(totalInst, Math.max(0, parseInt(fd.get('paidInstallments'), 10) || 0));
+      const item = {
+        id: existing ? existing.id : 'neg-' + Date.now(),
+        creditor: String(fd.get('creditor')).trim(),
+        owner: fd.get('owner'),
+        originalAmount: Math.max(0, parseMoney(fd.get('originalAmount'))),
+        negotiatedAmount: Math.max(1, parseMoney(fd.get('negotiatedAmount')) || 1),
+        totalInstallments: totalInst,
+        paidInstallments: paidInst,
+        interestRate: Math.max(0, parseMoney(fd.get('interestRate'))),
+        hasIof: fd.get('hasIof') === 'on',
+        status: paidInst >= totalInst ? 'Quitada' : 'Em andamento'
+      };
+      if (existing) {
+        state.negotiations = state.negotiations.map(n => n.id === existing.id ? item : n);
+      } else {
+        state.negotiations.push(item);
+      }
+      commitAndRender(existing ? 'Negociação atualizada!' : 'Negociação cadastrada!');
+    }
+  );
+}
+
+let pendingPhotoProfile = null;
+
+function compressImageToDataUrl(file, maxSize = 360, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Falha ao ler imagem.'));
+    reader.onload = ev => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Imagem inválida.'));
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = Math.floor((img.width - side) / 2);
+        const sy = Math.floor((img.height - side) / 2);
+        const canvas = document.createElement('canvas');
+        canvas.width = maxSize;
+        canvas.height = maxSize;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(ev.target?.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function openJointDepositModal(mode = 'add') {
+  const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
+  const activeLabel = formatMonthLabel(activeKey, true);
+  const shortLabel = formatMonthLabel(activeKey, false);
+  const depositsMap = (state.settings && state.settings.jointDeposits) || {};
+  const currentVal = Number(depositsMap[activeKey]) || 0;
+  const goalVal = Number(state.settings?.investmentGoal) || 250;
+  const isEdit = mode === 'edit';
+
+  openModal(
+    isEdit ? `Ajustar Depósito (${shortLabel})` : `Registrar Depósito (${shortLabel})`,
+    `
+      <div class="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-500/30 text-xs text-teal-900 dark:text-teal-200 space-y-1">
+        <div>Mês selecionado: <strong>${escapeHtml(activeLabel)}</strong></div>
+        <div>Já depositado neste mês: <strong>${formatBRL(currentVal)}</strong> (Meta: ${formatBRL(goalVal)})</div>
+      </div>
+
+      <div>
+        <label class="${LABEL_CLS}">${isEdit ? `Valor total depositado em ${escapeHtml(shortLabel)} (R$)` : 'Valor depositado agora (R$)'}</label>
+        <input id="modalJointDepositAmount" name="amount" type="text" inputmode="decimal" required value="${isEdit ? currentVal : goalVal}" placeholder="Ex: 250,00" class="${INPUT_CLS}" />
+      </div>
+
+      ${!isEdit ? `
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] text-slate-500 dark:text-slate-400 mr-1">Atalhos:</span>
+          <button type="button" data-deposit-quick="50" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">+ R$ 50</button>
+          <button type="button" data-deposit-quick="100" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">+ R$ 100</button>
+          <button type="button" data-deposit-quick="${goalVal}" class="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-500/20 hover:bg-teal-100 dark:hover:bg-teal-500/30 text-teal-700 dark:text-teal-200 border border-teal-200 dark:border-teal-500/30 text-xs font-bold transition">Meta (${formatBRL(goalVal)})</button>
+        </div>
+      ` : `
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">Informe <strong>0</strong> caso queira zerar o depósito de ${escapeHtml(shortLabel)}.</p>
+      `}
+    `,
+    fd => {
+      const val = Math.max(0, parseMoney(fd.get('amount')));
+      if (!state.settings.jointDeposits || typeof state.settings.jointDeposits !== 'object') {
+        state.settings.jointDeposits = {};
+      }
+      const nextVal = isEdit ? val : Number((currentVal + val).toFixed(2));
+      if (nextVal > 0) {
+        state.settings.jointDeposits[activeKey] = nextVal;
+      } else {
+        delete state.settings.jointDeposits[activeKey];
+      }
+      commitAndRender(
+        isEdit
+          ? `Depósito de ${shortLabel} atualizado para ${formatBRL(nextVal)}!`
+          : `Depósito de ${formatBRL(val)} registrado em ${shortLabel}!`
+      );
+    }
+  );
+
+  document.querySelectorAll('[data-deposit-quick]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = document.getElementById('modalJointDepositAmount');
+      if (inp) inp.value = btn.dataset.depositQuick;
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Recuperação automática do IndexedDB caso localStorage tenha sido limpo pelo navegador
+  try {
+    const hasLocal = Boolean(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY));
+    if (!hasLocal) {
+      loadStateFromIndexedDB(recovered => {
+        if (recovered) {
+          state = recovered;
+          saveState(state);
+          renderAll();
+        }
+      });
+    }
+  } catch (e) {
+    // Ignora
+  }
+
+  // Salva ao sair ou trocar de aba do navegador
+  window.addEventListener('beforeunload', () => saveState(state));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveState(state);
+  });
+
+  // Alternar Modo Claro / Modo Escuro
+  document.getElementById('btnToggleTheme')?.addEventListener('click', () => {
+    state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+    commitAndRender(state.settings.theme === 'dark' ? 'Modo escuro ativado.' : 'Modo claro ativado.');
+  });
+
+  // Filtro de Mês no topo
+  document.getElementById('monthFilter')?.addEventListener('change', e => {
+    state.activeMonth = e.target.value;
+    commitAndRender();
+  });
+
+  document.getElementById('btnPrevMonth')?.addEventListener('click', () => {
+    state.activeMonth = shiftMonthKey(state.activeMonth, -1);
+    commitAndRender();
+  });
+
+  document.getElementById('btnNextMonth')?.addEventListener('click', () => {
+    state.activeMonth = shiftMonthKey(state.activeMonth, 1);
+    commitAndRender();
+  });
+
+  document.querySelectorAll('.profile-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeProfile = btn.dataset.profile;
+      commitAndRender();
+    });
+  });
+
+  // Clique no brasão para ampliar
+  document.getElementById('btnBrandCrest')?.addEventListener('click', () => {
+    openPhotoLightbox({
+      title: 'Brasão Lima & Sousa',
+      src: 'brasao-casal.png',
+      isCrest: true
+    });
+  });
+
+  // Clique na foto circular de Casal / Micael / Adria para expandir ou adicionar foto
+  document.querySelectorAll('[data-avatar-trigger]').forEach(slot => {
+    const openAvatar = e => {
+      e.stopPropagation();
+      const prof = slot.dataset.avatarTrigger;
+      const src = (state.settings.profilePhotos && state.settings.profilePhotos[prof]) || '';
+      openPhotoLightbox({
+        title: prof === 'Casal' ? 'Foto do Casal' : `Foto de ${prof}`,
+        src,
+        isCircle: true,
+        profile: prof
+      });
+    };
+    slot.addEventListener('click', openAvatar);
+    slot.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openAvatar(e);
+      }
+    });
+  });
+
+  // Upload e compressão automática da foto do perfil (sincroniza no Firebase)
+  const inputProfilePhoto = document.getElementById('inputProfilePhoto');
+  if (inputProfilePhoto) {
+    inputProfilePhoto.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      const prof = pendingPhotoProfile;
+      inputProfilePhoto.value = '';
+      if (!file || !prof) return;
+      try {
+        const dataUrl = await compressImageToDataUrl(file, 360, 0.8);
+        if (!state.settings.profilePhotos) {
+          state.settings.profilePhotos = { Casal: '', Micael: '', Adria: '' };
+        }
+        state.settings.profilePhotos[prof] = dataUrl;
+        commitAndRender(`Foto de ${prof} atualizada e salva!`);
+        openPhotoLightbox({
+          title: prof === 'Casal' ? 'Foto do Casal' : `Foto de ${prof}`,
+          src: dataUrl,
+          isCircle: true,
+          profile: prof
+        });
+      } catch (err) {
+        showToast('Não foi possível carregar essa imagem.');
+      }
+    });
+  }
+
+  // Controles do modal Lightbox (ampliar / alterar / remover foto)
+  document.getElementById('btnCloseLightbox')?.addEventListener('click', closePhotoLightbox);
+  document.getElementById('photoLightbox')?.addEventListener('click', e => {
+    if (e.target.id === 'photoLightbox') {
+      closePhotoLightbox();
+      return;
+    }
+    const actBtn = e.target.closest('[data-lightbox-action]');
+    if (!actBtn) return;
+    const act = actBtn.dataset.lightboxAction;
+    const prof = actBtn.dataset.profile;
+    if (act === 'close') {
+      closePhotoLightbox();
+    } else if (act === 'upload' && prof) {
+      pendingPhotoProfile = prof;
+      document.getElementById('inputProfilePhoto')?.click();
+    } else if (act === 'remove' && prof) {
+      if (state.settings.profilePhotos) state.settings.profilePhotos[prof] = '';
+      commitAndRender(`Foto de ${prof} removida.`);
+      closePhotoLightbox();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closePhotoLightbox();
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeTab = btn.dataset.tab;
+      commitAndRender();
+    });
+  });
+
+  document.querySelectorAll('.strategy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.settings.strategy = btn.dataset.strategy;
+      commitAndRender();
+    });
+  });
+
+  document.getElementById('btnExportBackup')?.addEventListener('click', () => {
+    exportBackupJson(state);
+    showToast('Backup JSON baixado! Envie para o outro celular.');
+  });
+
+  const inputImport = document.getElementById('inputImportBackup');
+  const btnImport = document.getElementById('btnImportBackup');
+  if (btnImport && inputImport) {
+    btnImport.addEventListener('click', () => inputImport.click());
+    inputImport.addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          state = parseBackupJson(String(ev.target?.result || ''));
+          commitAndRender('Dados importados e salvos com sucesso!');
+        } catch (err) {
+          showToast('Arquivo de backup inválido.');
+        } finally {
+          inputImport.value = '';
         }
       };
-      req.onerror = () => callback(null);
-    }).catch(() => callback(null));
-  } catch (e) {
-    callback(null);
+      reader.readAsText(file);
+    });
   }
-}
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return getDefaultState();
-    return normalizeState(JSON.parse(raw));
-  } catch (e) {
-    return getDefaultState();
-  }
-}
-
-function saveState(appState, options = {}) {
-  try {
-    appState.lastSavedAt = new Date().toISOString();
-    const serialized = JSON.stringify(appState);
-    localStorage.setItem(STORAGE_KEY, serialized);
-    saveStateToIndexedDB(appState);
-    if (!options.skipCloud && typeof window.pushStateToCloud === 'function') {
-      window.pushStateToCloud(appState);
-    }
-    return true;
-  } catch (e) {
-    saveStateToIndexedDB(appState);
-    if (!options.skipCloud && typeof window.pushStateToCloud === 'function') {
-      window.pushStateToCloud(appState);
-    }
-    return false;
-  }
-}
-
-function matchesProfile(owner, activeProfile) {
-  if (activeProfile === 'Casal') return true;
-  return owner === activeProfile;
-}
-
-function getFilteredData(appState) {
-  return {
-    incomes: appState.incomes.filter(i => matchesProfile(i.owner, appState.activeProfile)),
-    expenses: appState.expenses.filter(e => matchesProfile(e.owner, appState.activeProfile)),
-    negotiations: appState.negotiations.filter(n => matchesProfile(n.owner, appState.activeProfile)),
-    futurePurchases: appState.futurePurchases.filter(p => matchesProfile(p.owner, appState.activeProfile)),
-    cards: (appState.cards || []).filter(c => matchesProfile(c.owner, appState.activeProfile))
+  const handleReset = () => {
+    openModal(
+      'Formatar Todas as Informações?',
+      `<p class="text-sm text-slate-600 dark:text-slate-300">Isso vai apagar todas as receitas, despesas, cartões, compras futuras e negociações para você começar tudo do zero. Deseja continuar?</p>`,
+      () => {
+        const currentTheme = state.settings.theme || 'light';
+        const currentPhotos = { ...(state.settings.profilePhotos || { Casal: '', Micael: '', Adria: '' }) };
+        state = {
+          ...getDefaultState(),
+          activeMonth: getDefaultMonthKey(),
+          expenseCategoryFilter: 'all',
+          expensePaymentFilter: 'all',
+          cards: [],
+          incomes: [],
+          expenses: [],
+          negotiations: [],
+          futurePurchases: [],
+          settings: {
+            ...getDefaultState().settings,
+            theme: currentTheme,
+            profilePhotos: currentPhotos
+          }
+        };
+        commitAndRender('Painel formatado! Todas as informações foram zeradas.');
+      }
+    );
   };
-}
+  document.getElementById('btnResetDemo')?.addEventListener('click', handleReset);
+  document.getElementById('btnResetDemoMobile')?.addEventListener('click', handleReset);
 
-function computeCardUsage(card, allExpenses, monthKey) {
-  const activeKey = typeof clampMonthKey === 'function' ? clampMonthKey(monthKey || getDefaultMonthKey()) : '2027-01';
-  const nextKey = shiftMonthKey(activeKey, 1);
+  document.getElementById('btnCloseBanner')?.addEventListener('click', () => {
+    state.bannerDismissed = true;
+    commitAndRender();
+  });
 
-  const linked = allExpenses.filter(e => e.paymentMethod === 'Cartão' && e.cardId === card.id);
-  let monthlyCommitted = 0;
-  let nextMonthCommitted = 0;
-  let totalLimitUsed = 0;
-  let activeCount = 0;
+  const applySpendingLimitPct = (rawPct, syncCloud = true) => {
+    const parsedPct = parseInt(rawPct, 10);
+    if (!Number.isFinite(parsedPct)) return;
+    const clampedPct = Math.min(90, Math.max(50, parsedPct));
+    state.settings.spendingLimitPct = clampedPct;
+    const sliderEl = document.getElementById('spendingLimitSlider');
+    if (sliderEl) sliderEl.value = String(clampedPct);
+    saveState(state, { skipCloud: !syncCloud });
+    safeRun('renderMetaTab', () => renderMetaTab(state));
+    safeRun('renderSaldoTab', () => renderSaldoTab(state));
+    safeRun('lucide', () => { if (window.lucide) lucide.createIcons(); });
+  };
 
-  linked.forEach(e => {
-    const curVal = getExpenseAmountForMonth(e, activeKey);
-    const nextVal = getExpenseAmountForMonth(e, nextKey);
+  const spendingSliderEl = document.getElementById('spendingLimitSlider');
+  if (spendingSliderEl) {
+    spendingSliderEl.addEventListener('input', e => applySpendingLimitPct(e.target.value, false));
+    spendingSliderEl.addEventListener('change', e => applySpendingLimitPct(e.target.value, true));
+  }
 
-    if (curVal > 0) activeCount += 1;
-
-    if (e.isDebt) {
-      const curActive = typeof isExpenseActiveInMonth === 'function' ? isExpenseActiveInMonth(e, activeKey) : (curVal > 0);
-      const nextActive = typeof isExpenseActiveInMonth === 'function' ? isExpenseActiveInMonth(e, nextKey) : (nextVal > 0);
-      const curStatus = typeof getDebtStatusForMonth === 'function'
-        ? getDebtStatusForMonth(e, activeKey)
-        : { isActive: e.remainingMonths > 0, remainingAtMonth: e.remainingMonths };
-
-      if (curActive && curStatus.isActive) {
-        monthlyCommitted += curVal;
-        totalLimitUsed += curVal * curStatus.remainingAtMonth;
-      }
-      if (nextActive) {
-        nextMonthCommitted += nextVal;
-      }
-    } else {
-      monthlyCommitted += curVal;
-      nextMonthCommitted += nextVal;
-      totalLimitUsed += curVal;
+  document.getElementById('investmentGoalInput')?.addEventListener('input', e => {
+    const val = parseMoney(e.target.value);
+    if (Number.isFinite(val) && val >= 25) {
+      state.settings.investmentGoal = val;
+      saveState(state);
+      renderMetaTab(state);
+      renderSaldoTab(state);
+      renderComprasTab(state);
     }
   });
 
-  const remainingBankLimit = Math.max(0, card.bankLimit - totalLimitUsed);
-  const bankLimitPct = card.bankLimit > 0 ? Math.min(100, (totalLimitUsed / card.bankLimit) * 100) : 0;
-  const remainingSafeLimit = card.safeLimit > 0 ? card.safeLimit - monthlyCommitted : null;
+  document.getElementById('expenseSearchInput')?.addEventListener('input', e => {
+    state.expenseSearch = e.target.value;
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
 
-  return {
-    activeKey,
-    nextKey,
-    linkedCount: activeCount,
-    monthlyCommitted,
-    nextMonthCommitted,
-    totalLimitUsed,
-    remainingBankLimit,
-    bankLimitPct,
-    remainingSafeLimit,
-    isOverBank: totalLimitUsed > card.bankLimit,
-    isOverSafe: card.safeLimit > 0 && monthlyCommitted > card.safeLimit
-  };
-}
+  document.getElementById('btnClearExpenseSearch')?.addEventListener('click', () => {
+    state.expenseSearch = '';
+    const inp = document.getElementById('expenseSearchInput');
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
 
-function exportBackupJson(appState) {
-  const payload = JSON.stringify(appState, null, 2);
-  const blob = new Blob([payload], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  const today = new Date().toISOString().slice(0, 10);
-  a.href = url;
-  a.download = `casal-financas-backup-${today}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
+  document.getElementById('expenseCategoryFilter')?.addEventListener('change', e => {
+    state.expenseCategoryFilter = e.target.value;
+    saveState(state);
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
 
-function parseBackupJson(rawText) {
-  const parsed = JSON.parse(rawText);
-  if (!parsed || !Array.isArray(parsed.incomes) || !Array.isArray(parsed.expenses)) {
-    throw new Error('Arquivo inválido');
-  }
-  return normalizeState(parsed);
-}
+  document.getElementById('expensePaymentFilter')?.addEventListener('change', e => {
+    state.expensePaymentFilter = e.target.value;
+    saveState(state);
+    renderDespesasTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
+
+  document.getElementById('btnAddIncome')?.addEventListener('click', () => openIncomeModal());
+  document.getElementById('btnAddCard')?.addEventListener('click', () => openCardModal());
+  document.getElementById('btnAddExpense')?.addEventListener('click', () => openExpenseModal());
+  document.getElementById('btnAddExpenseFromMes')?.addEventListener('click', () => openExpenseModal());
+  document.getElementById('btnAddPurchase')?.addEventListener('click', () => openPurchaseModal());
+  document.getElementById('btnAddNegotiation')?.addEventListener('click', () => openNegotiationModal());
+
+  ['simPrincipal', 'simDownPayment', 'simInstallments', 'simRate', 'simHasIof'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', renderSimulator);
+      el.addEventListener('change', renderSimulator);
+    }
+  });
+
+  document.getElementById('btnCloseModal')?.addEventListener('click', closeModal);
+  document.getElementById('modalBackdrop')?.addEventListener('click', e => {
+    if (e.target.id === 'modalBackdrop') closeModal();
+  });
+  document.getElementById('modalForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    if (currentModalSubmit) {
+      const fd = new FormData(e.target);
+      const fn = currentModalSubmit;
+      closeModal();
+      fn(fd);
+    }
+  });
+
+  document.addEventListener('click', e => {
+    const targetEl = e.target && typeof e.target.closest === 'function' ? e.target : e.target?.parentElement;
+    if (!targetEl) return;
+
+    const monthBtn = targetEl.closest('[data-select-month]');
+    if (monthBtn) {
+      state.activeMonth = clampMonthKey(monthBtn.dataset.selectMonth);
+      commitAndRender();
+      return;
+    }
+
+    const btn = targetEl.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const id = btn.dataset.id;
+
+    if (action === 'add-joint-deposit') {
+      openJointDepositModal('add');
+    } else if (action === 'edit-joint-deposit') {
+      openJointDepositModal('edit');
+    } else if (action === 'set-spending-limit') {
+      const targetPct = btn.dataset.pct
+        ? parseInt(btn.dataset.pct, 10)
+        : (Number(state.settings.spendingLimitPct) || 75) + (parseInt(btn.dataset.delta, 10) || 0);
+      applySpendingLimitPct(targetPct, true);
+    } else if (action === 'edit-income') {
+      const item = state.incomes.find(i => i.id === id);
+      if (item) openIncomeModal(item);
+    } else if (action === 'delete-income') {
+      state.incomes = state.incomes.filter(i => i.id !== id);
+      commitAndRender('Receita removida.');
+    } else if (action === 'edit-card') {
+      const item = state.cards.find(c => c.id === id);
+      if (item) openCardModal(item);
+    } else if (action === 'delete-card') {
+      state.cards = state.cards.filter(c => c.id !== id);
+      state.expenses = state.expenses.map(x => x.cardId === id ? { ...x, cardId: '' } : x);
+      commitAndRender('Cartão removido.');
+    } else if (action === 'edit-expense') {
+      const item = state.expenses.find(x => x.id === id);
+      if (item) openExpenseModal(item);
+    } else if (action === 'edit-next-invoice') {
+      const item = state.expenses.find(x => x.id === id);
+      if (item) openQuickMonthInvoiceModal(item);
+    } else if (action === 'delete-expense') {
+      const item = state.expenses.find(x => x.id === id);
+      if (item) openDeleteExpenseModal(item);
+    } else if (action === 'toggle-expense-paid') {
+      const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
+      const activeLabel = formatMonthLabel(activeKey, false);
+      let markedPaid = false;
+      let expName = '';
+      let matched = false;
+      state.expenses = state.expenses.map(x => {
+        if (String(x.id) !== String(id)) return x;
+        matched = true;
+        expName = x.name;
+        const paid = Array.isArray(x.paidMonths) ? [...x.paidMonths] : [];
+        if (paid.includes(activeKey)) {
+          markedPaid = false;
+          return { ...x, paidMonths: paid.filter(m => m !== activeKey) };
+        }
+        markedPaid = true;
+        return { ...x, paidMonths: Array.from(new Set([...paid, activeKey])) };
+      });
+      if (matched) {
+        commitAndRender(markedPaid ? `"${expName}" marcada como paga em ${activeLabel}!` : `Marcação de pago removida em ${activeLabel}.`);
+      }
+    } else if (action === 'pay-expense-debt') {
+      state.expenses = state.expenses.map(x =>
+        (x.id === id && x.remainingMonths > 0) ? { ...x, remainingMonths: x.remainingMonths - 1 } : x
+      );
+      commitAndRender('Parcela registrada! Projeção atualizada.');
+    } else if (action === 'edit-purchase') {
+      const item = state.futurePurchases.find(x => x.id === id);
+      if (item) openPurchaseModal(item);
+    } else if (action === 'delete-purchase') {
+      state.futurePurchases = state.futurePurchases.filter(x => x.id !== id);
+      commitAndRender('Compra futura removida.');
+    } else if (action === 'buy-purchase-card') {
+      const item = state.futurePurchases.find(x => x.id === id);
+      if (item) openBuyPurchaseCardModal(item);
+    } else if (action === 'deposit-purchase') {
+      state.futurePurchases = state.futurePurchases.map(x =>
+        x.id === id ? { ...x, saved: Math.min(x.price, x.saved + 100) } : x
+      );
+      commitAndRender('+ R$ 100,00 guardado na meta!');
+    } else if (action === 'toggle-purchase-done') {
+      let markedDone = false;
+      let removedExpense = false;
+      state.futurePurchases = state.futurePurchases.map(x => {
+        if (x.id !== id) return x;
+        markedDone = !x.purchased;
+        if (!markedDone && x.linkedExpenseId) {
+          const beforeLen = state.expenses.length;
+          state.expenses = state.expenses.filter(exp => exp.id !== x.linkedExpenseId);
+          removedExpense = state.expenses.length < beforeLen;
+        }
+        return {
+          ...x,
+          purchased: markedDone,
+          purchasedAt: markedDone ? new Date().toLocaleDateString('pt-BR') : null,
+          purchaseMode: markedDone ? 'save' : (x.purchaseMode === 'card' && !removedExpense ? 'card' : 'save'),
+          purchaseCardId: markedDone ? '' : '',
+          purchaseCardName: markedDone ? '' : '',
+          purchaseInstallments: markedDone ? 0 : 0,
+          purchaseInstallmentAmount: markedDone ? 0 : 0,
+          purchaseStartMonth: markedDone ? '' : '',
+          linkedExpenseId: markedDone ? '' : ''
+        };
+      });
+      commitAndRender(
+        markedDone
+          ? 'Compra marcada como realizada! Parabéns!'
+          : removedExpense
+            ? 'Compra desmarcada e parcela removida das Despesas.'
+            : 'Compra movida de volta para pendentes.'
+      );
+    } else if (action === 'edit-negotiation') {
+      const item = state.negotiations.find(x => x.id === id);
+      if (item) openNegotiationModal(item);
+    } else if (action === 'delete-negotiation') {
+      state.negotiations = state.negotiations.filter(x => x.id !== id);
+      commitAndRender('Negociação removida.');
+    } else if (action === 'pay-negotiation') {
+      state.negotiations = state.negotiations.map(x => {
+        if (x.id === id && x.paidInstallments < x.totalInstallments) {
+          const next = x.paidInstallments + 1;
+          return { ...x, paidInstallments: next, status: next >= x.totalInstallments ? 'Quitada' : 'Em andamento' };
+        }
+        return x;
+      });
+      commitAndRender('Parcela do Serasa registrada como paga!');
+    } else if (action === 'settle-negotiation') {
+      state.negotiations = state.negotiations.map(x =>
+        x.id === id ? { ...x, paidInstallments: x.totalInstallments, status: 'Quitada' } : x
+      );
+      commitAndRender('Dívida quitada! Fluxo mensal liberado.');
+    }
+  });
+
+  renderAll();
+});
