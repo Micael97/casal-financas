@@ -1346,31 +1346,51 @@ function renderComprasTab(appState) {
     const orderedPurchases = [...pendingPurchases, ...donePurchases];
     grid.innerHTML = orderedPurchases.map(p => {
       const isDone = Boolean(p.purchased);
+      const isCardMode = p.purchaseMode === 'card';
       const missing = isDone ? 0 : Math.max(0, p.price - p.saved);
       const pct = isDone ? 100 : (p.price > 0 ? Math.min(100, (p.saved / p.price) * 100) : 100);
       const estMonths = missing > 0 ? Math.ceil(missing / extraCapacity) : 0;
+      const linkedCard = p.purchaseCardId
+        ? (appState.cards || []).find(c => c.id === p.purchaseCardId)
+        : null;
+      const cardDisplayName = linkedCard ? linkedCard.name : (p.purchaseCardName || 'Cartão');
+      const cardDot = linkedCard && typeof resolveCardTheme === 'function'
+        ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${resolveCardTheme(linkedCard).dotColor};"></span>`
+        : '';
+      const hasLinkedExpense = Boolean(p.linkedExpenseId && (appState.expenses || []).some(e => e.id === p.linkedExpenseId));
+      const instCount = Math.max(1, Number(p.purchaseInstallments) || 1);
+      const instVal = Number(p.purchaseInstallmentAmount) || (p.price / instCount);
+      const startLabel = p.purchaseStartMonth ? formatMonthLabel(p.purchaseStartMonth, false) : '';
 
       return `
         <div class="card-surface p-4 flex flex-col justify-between gap-3 ${isDone ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/20' : ''}">
           <div>
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
                   <h3 class="text-sm sm:text-base font-bold ${isDone ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(p.name)}</h3>
                   <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(p.owner)}</span>
-                  ${isDone
-                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">COMPRADA ✓${p.purchasedAt ? ` • ${escapeHtml(p.purchasedAt)}` : ''}</span>`
-                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${prioBadge[p.priority] || prioBadge['Média']}">Prioridade ${escapeHtml(p.priority)}</span>`
-                  }
+                  ${isDone ? `
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">COMPRADA ✓${p.purchasedAt ? ` • ${escapeHtml(p.purchasedAt)}` : ''}</span>
+                    ${isCardMode
+                      ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-500/35">${cardDot}Cartão • ${escapeHtml(cardDisplayName)} (${instCount}x)</span>`
+                      : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-200">À Vista / Guardado</span>`
+                    }
+                  ` : `
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${prioBadge[p.priority] || prioBadge['Média']}">Prioridade ${escapeHtml(p.priority)}</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isCardMode ? 'bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-500/30' : 'bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30'}">${isCardMode ? 'Modo: Cartão' : 'Modo: Guardar'}</span>
+                  `}
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   ${isDone
-                    ? `Valor: <strong class="text-emerald-700 dark:text-emerald-400">${formatBRL(p.price)}</strong> &bull; Meta conquistada!`
+                    ? (isCardMode
+                        ? `Total: <strong class="text-purple-700 dark:text-purple-300">${formatBRL(p.price)}</strong> &bull; <strong class="text-slate-800 dark:text-slate-200">${instCount}x de ${formatBRL(instVal)}</strong>${startLabel ? ` (início ${escapeHtml(startLabel)})` : ''}`
+                        : `Valor: <strong class="text-emerald-700 dark:text-emerald-400">${formatBRL(p.price)}</strong> &bull; Meta conquistada!`)
                     : `Meta: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(p.price)}</strong> &bull; Guardado: <strong class="text-emerald-700 dark:text-emerald-400">${formatBRL(p.saved)}</strong>`
                   }
                 </p>
               </div>
-              <div class="flex items-center gap-1">
+              <div class="flex items-center gap-1 shrink-0">
                 <button type="button" data-action="edit-purchase" data-id="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
                   <i data-lucide="pencil" class="w-4 h-4"></i>
                 </button>
@@ -1382,31 +1402,39 @@ function renderComprasTab(appState) {
 
             <div class="mt-3">
               <div class="flex justify-between text-xs mb-1">
-                <span class="font-semibold ${isDone ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}">${isDone ? 'Compra realizada!' : `${pct.toFixed(0)}% concluído`}</span>
+                <span class="font-semibold ${isDone ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}">${isDone ? (isCardMode && hasLinkedExpense ? 'Lançada nas Despesas do Cartão!' : 'Compra realizada!') : `${pct.toFixed(0)}% concluído`}</span>
                 <span class="text-slate-500 dark:text-slate-400">${isDone ? 'Concluído' : missing === 0 ? 'Pronto para comprar à vista!' : `Faltam ${formatBRL(missing)}`}</span>
               </div>
               <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-2.5 rounded-full ${isDone || missing === 0 ? 'bg-emerald-500' : 'bg-indigo-600 dark:bg-indigo-500'}" style="width: ${pct}%"></div>
+                <div class="h-2.5 rounded-full ${isDone ? (isCardMode ? 'bg-purple-500' : 'bg-emerald-500') : missing === 0 ? 'bg-emerald-500' : 'bg-indigo-600 dark:bg-indigo-500'}" style="width: ${pct}%"></div>
               </div>
             </div>
           </div>
 
           <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs text-slate-500 dark:text-slate-400">
-              ${isDone ? 'Parabéns pela conquista!' : missing === 0 ? 'Meta batida!' : `Juntando ${formatBRL(extraCapacity)}/mês: ~${estMonths} ${estMonths === 1 ? 'mês' : 'meses'}`}
+              ${isDone
+                ? (isCardMode && hasLinkedExpense ? 'Parcelas ativas na aba Despesas Casal' : 'Parabéns pela conquista!')
+                : missing === 0
+                  ? 'Meta batida!'
+                  : `Juntando ${formatBRL(extraCapacity)}/mês: ~${estMonths} ${estMonths === 1 ? 'mês' : 'meses'}`}
             </span>
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
               ${isDone ? `
-                <button type="button" data-action="toggle-purchase-done" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition">
+                <button type="button" data-action="toggle-purchase-done" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer" title="${hasLinkedExpense ? 'Volta para pendentes e remove o lançamento das despesas' : 'Voltar para pendentes'}">
                   Desmarcar
                 </button>
               ` : `
                 ${missing > 0 ? `
-                  <button type="button" data-action="deposit-purchase" data-id="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition">
+                  <button type="button" data-action="deposit-purchase" data-id="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition cursor-pointer">
                     + R$ 100
                   </button>
                 ` : ''}
-                <button type="button" data-action="toggle-purchase-done" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition">
+                <button type="button" data-action="buy-purchase-card" data-id="${p.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 dark:bg-purple-500 hover:bg-purple-700 dark:hover:bg-purple-400 text-white text-xs font-bold shadow-xs transition cursor-pointer" title="Comprar no cartão e lançar parcelas automaticamente nas Despesas">
+                  <i data-lucide="credit-card" class="w-3.5 h-3.5 pointer-events-none"></i>
+                  <span class="pointer-events-none">Cartão</span>
+                </button>
+                <button type="button" data-action="toggle-purchase-done" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition cursor-pointer" title="Marcar como comprada à vista">
                   ✓ Comprada
                 </button>
               `}
