@@ -205,6 +205,13 @@ function updateHeaderAndTabs(appState) {
     badge.classList.toggle('hidden', activeNegs === 0);
   }
 
+  const unreadNotifs = (appState.notifications || []).filter(n => !n.read).length;
+  const notifBadge = document.getElementById('badgeNotifCount');
+  if (notifBadge) {
+    notifBadge.textContent = unreadNotifs > 99 ? '99+' : unreadNotifs;
+    notifBadge.classList.toggle('hidden', unreadNotifs === 0);
+  }
+
   const banner = document.getElementById('demoBanner');
   if (banner) banner.classList.toggle('hidden', appState.bannerDismissed);
 
@@ -1515,6 +1522,18 @@ function renderNegociacoesTab(appState) {
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(neg.owner)}</span>
               ${m.isPaidOff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">QUITADA!</span>` : ''}
               ${m.isNearPayoff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white dark:text-slate-950">PERTO DE QUITAR — ANTECIPE!</span>` : ''}
+              ${!m.isPaidOff && m.dueInfo && m.dueInfo.nextDueDate ? `
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  m.dueInfo.urgency === 'overdue'
+                    ? 'bg-rose-600 text-white'
+                    : m.dueInfo.urgency === 'soon'
+                    ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40'
+                    : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35'
+                }">
+                  <i data-lucide="calendar-clock" class="w-3 h-3"></i>
+                  <span>Vence ${escapeHtml(m.dueInfo.nextDueBR)}</span>
+                </span>
+              ` : (!m.isPaidOff ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Sem vencimento</span>` : '')}
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -1526,7 +1545,7 @@ function renderNegociacoesTab(appState) {
               <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
                 <span class="text-slate-500 dark:text-slate-400 block">Parcela Mensal</span>
                 <strong class="text-slate-900 dark:text-slate-100">${formatBRL(m.installment)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.paidInstallments}/${neg.totalInstallments} pagas</span>
+                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.paidInstallments}/${neg.totalInstallments} pagas${!m.isPaidOff && m.dueInfo && m.dueInfo.dueDay ? ` &bull; dia ${m.dueInfo.dueDay}` : ''}</span>
               </div>
               <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
                 <span class="text-slate-500 dark:text-slate-400 block">Juros (${neg.interestRate}% a.m.) + IOF</span>
@@ -1536,7 +1555,7 @@ function renderNegociacoesTab(appState) {
               <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
                 <span class="text-slate-500 dark:text-slate-400 block">Saldo Restante</span>
                 <strong class="${m.isPaidOff ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(m.remainingBalance)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${m.remainingInstallments}x restantes</span>
+                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${m.remainingInstallments}x restantes${!m.isPaidOff && m.dueInfo && m.dueInfo.lastDueDate ? ` &bull; até ${escapeHtml(m.dueInfo.lastDueBR)}` : ''}</span>
               </div>
             </div>
 
@@ -1624,4 +1643,261 @@ function renderSimulator() {
       <strong>Análise:</strong> ${verdict}
     </div>
   `;
+}
+
+function formatNotifTimestamp(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    const datePart = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const timePart = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `${datePart} às ${timePart}`;
+  } catch (e) {
+    return '';
+  }
+}
+
+function renderNotificacoesTab(appState) {
+  const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
+  const activeLabel = formatMonthLabel(activeKey, false);
+  const { expenses, negotiations } = getFilteredData(appState);
+
+  // Atualiza indicador de quem está editando agora
+  const actorEl = document.getElementById('notifCurrentActorBadge');
+  if (actorEl && typeof getCurrentActor === 'function') {
+    const cur = getCurrentActor();
+    actorEl.textContent = cur.email ? `${cur.name} (${cur.email})` : cur.name;
+  }
+
+  // 1. Consolidar todas as parcelas ativas (Negociações Serasa + Despesas Parceladas)
+  const installmentItems = [];
+
+  negotiations.forEach(neg => {
+    const m = computeNegotiationMetrics(neg);
+    if (m.isPaidOff) return;
+    const due = m.dueInfo || { nextDueDate: '', nextDueBR: 'Sem data', lastDueBR: 'Sem data', dueDay: 0, urgency: 'none', daysUntil: null };
+    installmentItems.push({
+      kind: 'serasa',
+      id: neg.id,
+      title: neg.creditor,
+      owner: neg.owner,
+      monthlyAmount: m.installment,
+      remainingBalance: m.remainingBalance,
+      paidCount: neg.paidInstallments,
+      totalCount: neg.totalInstallments,
+      remainingCount: m.remainingInstallments,
+      progressPct: m.progressPct,
+      isNearPayoff: m.isNearPayoff,
+      dueDateIso: due.nextDueDate,
+      dueDateLabel: due.nextDueDate ? due.nextDueBR : 'Sem data definida',
+      endLabel: due.lastDueDate ? due.lastDueBR : '—',
+      dueDay: due.dueDay,
+      urgency: due.urgency,
+      daysUntil: due.daysUntil,
+      subtitle: `Serasa • ${neg.interestRate}% a.m.${neg.hasIof ? ' + IOF' : ''}`,
+      targetTab: 'negociacoes'
+    });
+  });
+
+  expenses.forEach(exp => {
+    if (!exp.isDebt) return;
+    const st = getDebtStatusForMonth(exp, activeKey);
+    if (st.isPaidOff) return;
+    const curVal = st.isBeforeStart ? (Number(exp.amount) || 0) : getExpenseAmountForMonth(exp, activeKey);
+    const totalCount = Math.max(1, parseInt(exp.remainingMonths, 10) || 1);
+    const remainingCount = st.isBeforeStart ? totalCount : st.remainingAtMonth;
+    const paidOrCurrent = st.isBeforeStart ? 0 : Math.max(0, totalCount - remainingCount);
+    const progressPct = totalCount > 0 ? Math.min(100, (paidOrCurrent / totalCount) * 100) : 0;
+    const cardObj = exp.paymentMethod === 'Cartão' && exp.cardId
+      ? (appState.cards || []).find(c => c.id === exp.cardId)
+      : null;
+    const payLabel = cardObj ? `Cartão • ${cardObj.name}` : (exp.paymentMethod || 'Pix');
+    const isPaidThisMonth = Array.isArray(exp.paidMonths) && exp.paidMonths.includes(activeKey);
+
+    installmentItems.push({
+      kind: 'despesa',
+      id: exp.id,
+      title: exp.name,
+      owner: exp.owner,
+      monthlyAmount: curVal,
+      remainingBalance: curVal * remainingCount,
+      paidCount: paidOrCurrent,
+      totalCount,
+      remainingCount,
+      progressPct,
+      isNearPayoff: remainingCount <= 2,
+      dueDateIso: `${st.startMonth}-01`,
+      dueDateLabel: st.isBeforeStart
+        ? `Inicia em ${formatMonthLabel(st.startMonth, false)}`
+        : `${isPaidThisMonth ? 'Paga' : 'Ativa'} em ${activeLabel}`,
+      endLabel: formatMonthLabel(st.endMonth, false),
+      dueDay: cardObj?.closingDay || 0,
+      urgency: isPaidThisMonth ? 'paid' : (remainingCount <= 2 ? 'soon' : 'ok'),
+      daysUntil: null,
+      subtitle: `${payLabel}${cardObj?.closingDay ? ` • Fecha dia ${cardObj.closingDay}` : ''}${exp.interestRate > 0 ? ` • ${exp.interestRate}% a.m.` : ''}`,
+      targetTab: 'despesas'
+    });
+  });
+
+  installmentItems.sort((a, b) => {
+    const rank = { overdue: 0, soon: 1, ok: 2, none: 3, paid: 4 };
+    const ra = rank[a.urgency] ?? 3;
+    const rb = rank[b.urgency] ?? 3;
+    if (ra !== rb) return ra - rb;
+    return a.remainingCount - b.remainingCount;
+  });
+
+  const allLogs = Array.isArray(appState.notifications) ? appState.notifications : [];
+  const unreadCount = allLogs.filter(n => !n.read).length;
+  const totalMonthlyInstallments = installmentItems.reduce((sum, i) => sum + i.monthlyAmount, 0);
+  const nearPayoffCount = installmentItems.filter(i => i.isNearPayoff).length;
+  const serasaWithDate = installmentItems
+    .filter(i => i.kind === 'serasa' && i.dueDateIso)
+    .sort((a, b) => a.dueDateIso.localeCompare(b.dueDateIso));
+  const nextSerasaDue = serasaWithDate[0] || null;
+  const lastLog = allLogs[0] || null;
+
+  // KPIs da aba Notificações
+  const kpiEl = document.getElementById('notifKpiGrid');
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="card-surface p-4">
+        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Parcelas Ativas</span>
+        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${installmentItems.length}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${formatBRL(totalMonthlyInstallments)}/mês no total</p>
+      </div>
+      <div class="card-surface p-4 border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/25">
+        <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Próximo Venc. (Serasa)</span>
+        <p class="text-xl font-extrabold text-indigo-900 dark:text-indigo-200 mt-1">${nextSerasaDue ? escapeHtml(nextSerasaDue.dueDateLabel) : 'Sem data'}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${nextSerasaDue ? escapeHtml(nextSerasaDue.title) : 'Nenhuma parcela Serasa com data'}</p>
+      </div>
+      <div class="card-surface p-4">
+        <span class="text-xs font-semibold text-amber-700 dark:text-amber-300">Perto de Quitar (&le; 2x)</span>
+        <p class="text-xl font-extrabold text-amber-700 dark:text-amber-300 mt-1">${nearPayoffCount}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Foco para liberar caixa</p>
+      </div>
+      <div class="card-surface p-4">
+        <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Alterações Registradas</span>
+        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${allLogs.length}${unreadCount > 0 ? ` <span class="text-xs font-bold text-rose-600 dark:text-rose-400">(${unreadCount} novas)</span>` : ''}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${lastLog ? `Última por ${escapeHtml(lastLog.actor)}` : 'Nenhuma alteração ainda'}</p>
+      </div>
+    `;
+  }
+
+  // 2. Renderizar bloco de Informações das Parcelas
+  const instEl = document.getElementById('notifInstallmentsList');
+  if (instEl) {
+    if (installmentItems.length === 0) {
+      instEl.innerHTML = `
+        <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/30 text-sm text-emerald-800 dark:text-emerald-200">
+          Nenhuma parcela pendente para <strong>${escapeHtml(appState.activeProfile)}</strong>!
+        </div>
+      `;
+    } else {
+      instEl.innerHTML = installmentItems.map(item => {
+        const badgeCls = item.urgency === 'overdue'
+          ? 'bg-rose-600 text-white'
+          : item.urgency === 'soon'
+          ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40'
+          : item.urgency === 'paid'
+          ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-500/35'
+          : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35';
+
+        return `
+          <div class="p-3.5 rounded-xl border ${item.urgency === 'overdue' ? 'border-rose-300 dark:border-rose-500/45 bg-rose-50/40 dark:bg-rose-950/20' : item.isNearPayoff ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50/35 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${item.kind === 'serasa' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : 'bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'}">${item.kind === 'serasa' ? 'Serasa' : 'Parcelada'}</span>
+                <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(item.title)}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(item.owner)}</span>
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeCls}">
+                  <i data-lucide="calendar-clock" class="w-3 h-3"></i>
+                  <span>${item.kind === 'serasa' ? `Vence ${escapeHtml(item.dueDateLabel)}` : escapeHtml(item.dueDateLabel)}</span>
+                </span>
+                ${item.isNearPayoff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                ${escapeHtml(item.subtitle)} &bull; Restam <strong class="text-slate-800 dark:text-slate-200">${item.remainingCount}x</strong> de <strong class="text-slate-900 dark:text-slate-100">${formatBRL(item.monthlyAmount)}</strong> (saldo ${formatBRL(item.remainingBalance)} &bull; encerra ${escapeHtml(item.endLabel)})
+              </p>
+              <div class="max-w-md w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-1.5 rounded-full ${item.kind === 'serasa' ? 'bg-rose-500' : 'bg-purple-500'}" style="width: ${item.progressPct.toFixed(0)}%"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-action="go-to-tab" data-tab="${item.targetTab}" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+                Abrir aba
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // 3. Renderizar Histórico de Alterações (Quem mexeu e o que mudou)
+  const actorFilter = appState.notifActorFilter || 'all';
+  const catFilter = appState.notifCategoryFilter || 'all';
+  const actorSel = document.getElementById('notifActorFilter');
+  if (actorSel && actorSel.value !== actorFilter) actorSel.value = actorFilter;
+  const catSel = document.getElementById('notifCategoryFilter');
+  if (catSel && catSel.value !== catFilter) catSel.value = catFilter;
+
+  const filteredLogs = allLogs.filter(log => {
+    const okActor = actorFilter === 'all' || String(log.actor || '').toLowerCase().includes(actorFilter.toLowerCase());
+    const okCat = catFilter === 'all' || log.category === catFilter;
+    return okActor && okCat;
+  });
+
+  const catMeta = {
+    despesa: { label: 'Despesa', icon: 'receipt', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' },
+    receita: { label: 'Receita', icon: 'wallet', cls: 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' },
+    cartao: { label: 'Cartão', icon: 'credit-card', cls: 'bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300' },
+    negociacao: { label: 'Serasa', icon: 'handshake', cls: 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200' },
+    compra: { label: 'Compra Futura', icon: 'shopping-bag', cls: 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300' },
+    meta: { label: 'Meta', icon: 'piggy-bank', cls: 'bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300' },
+    sistema: { label: 'Painel', icon: 'settings', cls: 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300' }
+  };
+
+  const actorBadgeCls = actor => {
+    const a = String(actor || '').toLowerCase();
+    if (a.includes('micael')) return 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-500/35';
+    if (a.includes('adria')) return 'bg-pink-100 dark:bg-pink-500/20 text-pink-800 dark:text-pink-200 border border-pink-200 dark:border-pink-500/35';
+    return 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-500/35';
+  };
+
+  const actEl = document.getElementById('notifActivityList');
+  if (actEl) {
+    if (filteredLogs.length === 0) {
+      actEl.innerHTML = `
+        <div class="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+          Nenhuma alteração registrada com esses filtros ainda. Tudo o que Micael ou Adria alterarem aparecerá aqui automaticamente.
+        </div>
+      `;
+    } else {
+      actEl.innerHTML = filteredLogs.map(log => {
+        const meta = catMeta[log.category] || catMeta.sistema;
+        const when = formatNotifTimestamp(log.at);
+        return `
+          <div class="p-3.5 rounded-xl border ${!log.read ? 'border-indigo-300 dark:border-indigo-500/45 bg-indigo-50/35 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60'} flex items-start gap-3 transition">
+            <div class="w-8 h-8 rounded-lg ${meta.cls} flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="${meta.icon}" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${!log.read ? `<span class="w-2 h-2 rounded-full bg-indigo-600 dark:bg-indigo-400 shrink-0" title="Nova notificação"></span>` : ''}
+                  <span class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(log.title)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${actorBadgeCls(log.actor)}">Por: ${escapeHtml(log.actor)}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${meta.cls}">${escapeHtml(meta.label)}</span>
+                </div>
+                <span class="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">${escapeHtml(when)}</span>
+              </div>
+              ${log.details ? `<p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">${escapeHtml(log.details)}</p>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
 }
