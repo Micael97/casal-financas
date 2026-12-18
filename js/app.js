@@ -802,6 +802,66 @@ function compressImageToDataUrl(file, maxSize = 360, quality = 0.8) {
   });
 }
 
+function openJointDepositModal(mode = 'add') {
+  const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
+  const activeLabel = formatMonthLabel(activeKey, true);
+  const shortLabel = formatMonthLabel(activeKey, false);
+  const depositsMap = (state.settings && state.settings.jointDeposits) || {};
+  const currentVal = Number(depositsMap[activeKey]) || 0;
+  const goalVal = Number(state.settings?.investmentGoal) || 250;
+  const isEdit = mode === 'edit';
+
+  openModal(
+    isEdit ? `Ajustar Depósito (${shortLabel})` : `Registrar Depósito (${shortLabel})`,
+    `
+      <div class="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-500/30 text-xs text-teal-900 dark:text-teal-200 space-y-1">
+        <div>Mês selecionado: <strong>${escapeHtml(activeLabel)}</strong></div>
+        <div>Já depositado neste mês: <strong>${formatBRL(currentVal)}</strong> (Meta: ${formatBRL(goalVal)})</div>
+      </div>
+
+      <div>
+        <label class="${LABEL_CLS}">${isEdit ? `Valor total depositado em ${escapeHtml(shortLabel)} (R$)` : 'Valor depositado agora (R$)'}</label>
+        <input id="modalJointDepositAmount" name="amount" type="text" inputmode="decimal" required value="${isEdit ? currentVal : goalVal}" placeholder="Ex: 250,00" class="${INPUT_CLS}" />
+      </div>
+
+      ${!isEdit ? `
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] text-slate-500 dark:text-slate-400 mr-1">Atalhos:</span>
+          <button type="button" data-deposit-quick="50" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">+ R$ 50</button>
+          <button type="button" data-deposit-quick="100" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">+ R$ 100</button>
+          <button type="button" data-deposit-quick="${goalVal}" class="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-500/20 hover:bg-teal-100 dark:hover:bg-teal-500/30 text-teal-700 dark:text-teal-200 border border-teal-200 dark:border-teal-500/30 text-xs font-bold transition">Meta (${formatBRL(goalVal)})</button>
+        </div>
+      ` : `
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">Informe <strong>0</strong> caso queira zerar o depósito de ${escapeHtml(shortLabel)}.</p>
+      `}
+    `,
+    fd => {
+      const val = Math.max(0, parseMoney(fd.get('amount')));
+      if (!state.settings.jointDeposits || typeof state.settings.jointDeposits !== 'object') {
+        state.settings.jointDeposits = {};
+      }
+      const nextVal = isEdit ? val : Number((currentVal + val).toFixed(2));
+      if (nextVal > 0) {
+        state.settings.jointDeposits[activeKey] = nextVal;
+      } else {
+        delete state.settings.jointDeposits[activeKey];
+      }
+      commitAndRender(
+        isEdit
+          ? `Depósito de ${shortLabel} atualizado para ${formatBRL(nextVal)}!`
+          : `Depósito de ${formatBRL(val)} registrado em ${shortLabel}!`
+      );
+    }
+  );
+
+  document.querySelectorAll('[data-deposit-quick]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = document.getElementById('modalJointDepositAmount');
+      if (inp) inp.value = btn.dataset.depositQuick;
+    });
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   // Recuperação automática do IndexedDB caso localStorage tenha sido limpo pelo navegador
   try {
@@ -1014,12 +1074,24 @@ document.addEventListener('DOMContentLoaded', () => {
     commitAndRender();
   });
 
-  document.getElementById('spendingLimitSlider')?.addEventListener('input', e => {
-    state.settings.spendingLimitPct = parseInt(e.target.value, 10) || 75;
-    saveState(state);
-    renderMetaTab(state);
-    renderSaldoTab(state);
-  });
+  const applySpendingLimitPct = (rawPct, syncCloud = true) => {
+    const parsedPct = parseInt(rawPct, 10);
+    if (!Number.isFinite(parsedPct)) return;
+    const clampedPct = Math.min(90, Math.max(50, parsedPct));
+    state.settings.spendingLimitPct = clampedPct;
+    const sliderEl = document.getElementById('spendingLimitSlider');
+    if (sliderEl) sliderEl.value = String(clampedPct);
+    saveState(state, { skipCloud: !syncCloud });
+    safeRun('renderMetaTab', () => renderMetaTab(state));
+    safeRun('renderSaldoTab', () => renderSaldoTab(state));
+    safeRun('lucide', () => { if (window.lucide) lucide.createIcons(); });
+  };
+
+  const spendingSliderEl = document.getElementById('spendingLimitSlider');
+  if (spendingSliderEl) {
+    spendingSliderEl.addEventListener('input', e => applySpendingLimitPct(e.target.value, false));
+    spendingSliderEl.addEventListener('change', e => applySpendingLimitPct(e.target.value, true));
+  }
 
   document.getElementById('investmentGoalInput')?.addEventListener('input', e => {
     const val = parseMoney(e.target.value);
@@ -1108,7 +1180,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const action = btn.dataset.action;
     const id = btn.dataset.id;
 
-    if (action === 'edit-income') {
+    if (action === 'add-joint-deposit') {
+      openJointDepositModal('add');
+    } else if (action === 'edit-joint-deposit') {
+      openJointDepositModal('edit');
+    } else if (action === 'set-spending-limit') {
+      const targetPct = btn.dataset.pct
+        ? parseInt(btn.dataset.pct, 10)
+        : (Number(state.settings.spendingLimitPct) || 75) + (parseInt(btn.dataset.delta, 10) || 0);
+      applySpendingLimitPct(targetPct, true);
+    } else if (action === 'edit-income') {
       const item = state.incomes.find(i => i.id === id);
       if (item) openIncomeModal(item);
     } else if (action === 'delete-income') {
