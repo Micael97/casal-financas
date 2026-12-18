@@ -329,6 +329,7 @@ function getDefaultState() {
       spendingLimitPct: 75,
       strategy: 'avalanche', // 'avalanche' | 'snowball'
       theme: 'light',
+      jointDeposits: {},
       profilePhotos: {
         Casal: '',
         Micael: '',
@@ -497,6 +498,7 @@ function normalizeState(parsed) {
     settings: {
       ...def.settings,
       ...(parsed.settings || {}),
+      jointDeposits: sanitizeMonthlyAmounts(parsed.settings && parsed.settings.jointDeposits),
       profilePhotos: {
         ...def.settings.profilePhotos,
         ...((parsed.settings && parsed.settings.profilePhotos) || {})
