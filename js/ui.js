@@ -591,50 +591,129 @@ function renderSaldoTab(appState) {
 }
 
 function renderMetaTab(appState) {
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
+  const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
+  const activeLabel = formatMonthLabel(activeKey, false);
   const snap = computeSnapshot(appState, activeKey);
   const proj = compute12MonthProjection(appState);
   const finalAcc = proj.rows.length > 0 ? proj.rows[proj.rows.length - 1].accumulatedInvestment : 0;
-  const goalProgress = snap.goal > 0 ? Math.min(100, Math.max(0, (snap.netBalance / snap.goal) * 100)) : 0;
+
+  const depositsMap = (appState.settings && appState.settings.jointDeposits && typeof appState.settings.jointDeposits === 'object')
+    ? appState.settings.jointDeposits
+    : {};
+  const depositedThisMonth = Number(depositsMap[activeKey]) || 0;
+  const depositEntries = Object.entries(depositsMap).filter(([, v]) => Number(v) > 0);
+  const totalInvested = depositEntries.reduce((sum, [, v]) => sum + (Number(v) || 0), 0);
+  const monthsWithDeposit = depositEntries.length;
+
+  const monthGoalPct = snap.goal > 0 ? Math.min(100, Math.max(0, (depositedThisMonth / snap.goal) * 100)) : 0;
+  const annualGoal = snap.goal * 12;
+  const annualPct = annualGoal > 0 ? Math.min(100, Math.max(0, (totalInvested / annualGoal) * 100)) : 0;
 
   const summaryEl = document.getElementById('metaSummaryGrid');
   if (summaryEl) {
     summaryEl.innerHTML = `
-      <div class="card-surface p-4 border-teal-200 dark:border-teal-500/35 bg-gradient-to-br from-white to-teal-50/50 dark:from-slate-900 dark:to-teal-950/40">
-        <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">Meta Mensal (${escapeHtml(appState.activeProfile)})</span>
-        <p class="text-2xl font-extrabold text-teal-800 dark:text-teal-300 mt-1">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
-        <div class="w-full bg-teal-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
-          <div class="bg-teal-600 dark:bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${goalProgress.toFixed(0)}%"></div>
+      <div class="card-surface p-4 border-teal-200 dark:border-teal-500/35 bg-gradient-to-br from-white to-teal-50/50 dark:from-slate-900 dark:to-teal-950/40 flex flex-col justify-between gap-2">
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">Meta Mensal (${escapeHtml(appState.activeProfile)})</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-200">${escapeHtml(activeLabel)}</span>
+          </div>
+          <p class="text-2xl font-extrabold text-teal-800 dark:text-teal-300 mt-1">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
+          <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+            Depositado em ${escapeHtml(activeLabel)}: <strong class="text-teal-700 dark:text-teal-300">${formatBRL(depositedThisMonth)}</strong>
+          </p>
+          <div class="w-full bg-teal-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
+            <div class="bg-teal-600 dark:bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${monthGoalPct.toFixed(0)}%"></div>
+          </div>
+          <p class="text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium">${monthGoalPct.toFixed(0)}% da meta depositada em ${escapeHtml(activeLabel)}</p>
         </div>
-        <p class="text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium">${goalProgress.toFixed(0)}% da meta coberta em ${formatMonthLabel(activeKey, false)}</p>
+        <div class="flex items-center gap-1.5 pt-1">
+          <button type="button" data-action="add-joint-deposit" class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-600 dark:bg-teal-500 hover:bg-teal-700 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5 pointer-events-none"></i>
+            <span class="pointer-events-none">Depositar</span>
+          </button>
+          ${depositedThisMonth > 0 ? `
+            <button type="button" data-action="edit-joint-deposit" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition cursor-pointer" title="Ajustar valor depositado em ${escapeHtml(activeLabel)}">
+              Ajustar
+            </button>
+          ` : ''}
+        </div>
       </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Teto de Gastos (${appState.settings.spendingLimitPct}% da receita)</span>
-        <p class="text-2xl font-extrabold text-indigo-700 dark:text-indigo-300 mt-1">${formatBRL(snap.spendingLimitValue)}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Gasto atual: <strong>${formatBRL(snap.totalOutflow)}</strong></p>
+
+      <div class="card-surface p-4 border-emerald-200 dark:border-emerald-500/35 bg-gradient-to-br from-white to-emerald-50/50 dark:from-slate-900 dark:to-emerald-950/35 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Total Investido até o Momento</span>
+            <span class="p-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"><i data-lucide="piggy-bank" class="w-3.5 h-3.5"></i></span>
+          </div>
+          <p class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">${formatBRL(totalInvested)}</p>
+          <div class="w-full bg-emerald-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
+            <div class="bg-emerald-600 dark:bg-emerald-400 h-2 rounded-full transition-all duration-300" style="width: ${annualPct.toFixed(0)}%"></div>
+          </div>
+          <p class="text-[11px] text-emerald-700 dark:text-emerald-300 mt-1 font-medium">
+            ${monthsWithDeposit > 0
+              ? `${monthsWithDeposit} ${monthsWithDeposit === 1 ? 'mês' : 'meses'} com depósito &bull; ${annualPct.toFixed(0)}% da meta anual`
+              : 'Nenhum depósito registrado ainda'}
+          </p>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">Meta anual: <strong class="text-slate-700 dark:text-slate-200">${formatBRL(annualGoal)}</strong></p>
       </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Acumulado Estimado (12 Meses)</span>
-        <p class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(finalAcc)}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${proj.firstGreenMonth ? `Meta atingida a partir de ${proj.firstGreenMonth}` : 'Ajuste gastos para começar a acumular'}</p>
+
+      <div class="card-surface p-4 flex flex-col justify-between">
+        <div>
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Teto de Gastos (${appState.settings.spendingLimitPct}% da receita)</span>
+          <p class="text-2xl font-extrabold text-indigo-700 dark:text-indigo-300 mt-1">${formatBRL(snap.spendingLimitValue)}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Gasto atual: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(snap.totalOutflow)}</strong></p>
+        </div>
+        <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-2">Receita em ${escapeHtml(activeLabel)}: ${formatBRL(snap.totalIncome)}</p>
+      </div>
+
+      <div class="card-surface p-4 flex flex-col justify-between">
+        <div>
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Acumulado Estimado (12 Meses)</span>
+          <p class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">${formatBRL(finalAcc)}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${proj.firstGreenMonth ? `Meta atingida a partir de ${proj.firstGreenMonth}` : 'Ajuste gastos para começar a acumular'}</p>
+        </div>
+        <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-2">Projeção automática com base no saldo</p>
       </div>
     `;
   }
 
+  const limitPct = Number(appState.settings.spendingLimitPct) || 75;
+  const sliderEl = document.getElementById('spendingLimitSlider');
+  if (sliderEl && String(sliderEl.value) !== String(limitPct)) {
+    sliderEl.value = String(limitPct);
+  }
+
+  document.querySelectorAll('[data-action="set-spending-limit"]').forEach(btn => {
+    const btnPct = parseInt(btn.dataset.pct, 10);
+    if (!Number.isFinite(btnPct)) return;
+    const isActive = btnPct === limitPct;
+    btn.classList.toggle('text-indigo-700', isActive);
+    btn.classList.toggle('dark:text-indigo-300', isActive);
+    btn.classList.toggle('font-bold', isActive);
+  });
+
   const pctEl = document.getElementById('limitPctDisplay');
   const valEl = document.getElementById('limitValueDisplay');
   const barEl = document.getElementById('limitComparisonBar');
-  if (pctEl) pctEl.textContent = `${appState.settings.spendingLimitPct}% da receita`;
+  if (pctEl) pctEl.textContent = `${limitPct}% da receita`;
   if (valEl) valEl.textContent = formatBRL(snap.spendingLimitValue);
 
   if (barEl) {
     const usedPctOfLimit = snap.spendingLimitValue > 0 ? Math.min(130, (snap.totalOutflow / snap.spendingLimitValue) * 100) : 0;
-    const overLimit = snap.totalOutflow > snap.spendingLimitValue;
+    const overLimit = snap.totalIncome > 0 && snap.totalOutflow > snap.spendingLimitValue;
+    const statusText = snap.totalIncome <= 0
+      ? 'Cadastre uma receita para calcular o teto em R$'
+      : overLimit
+        ? `Excedeu ${formatBRL(snap.totalOutflow - snap.spendingLimitValue)}`
+        : `Dentro do teto (folga ${formatBRL(snap.spendingLimitValue - snap.totalOutflow)})`;
+
     barEl.innerHTML = `
-      <div class="flex justify-between text-xs mb-1">
-        <span class="text-slate-600 dark:text-slate-400">Gasto (${formatMonthLabel(activeKey, false)}): <strong class="text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</strong></span>
-        <span class="font-bold ${overLimit ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">
-          ${overLimit ? `Excedeu ${formatBRL(snap.totalOutflow - snap.spendingLimitValue)}` : `Dentro do teto (folga ${formatBRL(snap.spendingLimitValue - snap.totalOutflow)})`}
+      <div class="flex justify-between gap-2 text-xs mb-1 flex-wrap">
+        <span class="text-slate-600 dark:text-slate-400">Gasto (${escapeHtml(activeLabel)}): <strong class="text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</strong></span>
+        <span class="font-bold ${snap.totalIncome <= 0 ? 'text-slate-500 dark:text-slate-400' : overLimit ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">
+          ${statusText}
         </span>
       </div>
       <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
