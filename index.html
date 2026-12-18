@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Finanças do Casal — Micael &amp; Adria</title>
   <link rel="icon" type="image/png" href="brasao-casal.png" />
+  <link rel="manifest" href="manifest.webmanifest?v=2027-15" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Finanças" />
+  <link rel="apple-touch-icon" href="brasao-casal.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -14,7 +21,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-14" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-15" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -83,6 +90,10 @@
           </div>
 
           <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btnInstallApp" type="button" title="Instalar Finanças do Casal no PC ou celular" class="hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 dark:text-slate-950 shadow-sm transition cursor-pointer">
+              <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+              <span>Instalar App</span>
+            </button>
             <button id="btnCloudAuth" type="button" title="Entrar com Google para sincronizar PC e celular" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/35 transition">
               <i id="cloudAuthIcon" data-lucide="cloud-off" class="w-3.5 h-3.5"></i>
               <span id="cloudAuthLabel">Entrar Google</span>
@@ -764,11 +775,77 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-14"></script>
-  <script src="js/data.js?v=2027-14"></script>
-  <script src="js/charts.js?v=2027-14"></script>
-  <script src="js/ui.js?v=2027-14"></script>
-  <script src="js/app.js?v=2027-14"></script>
-  <script src="js/firebase.js?v=2027-14"></script>
+  <script src="js/finance.js?v=2027-15"></script>
+  <script src="js/data.js?v=2027-15"></script>
+  <script src="js/charts.js?v=2027-15"></script>
+  <script src="js/ui.js?v=2027-15"></script>
+  <script src="js/app.js?v=2027-15"></script>
+  <script src="js/firebase.js?v=2027-15"></script>
+
+  <!-- Registro PWA (Instalável no PC, Android e iPhone) -->
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js?v=2027-15').catch(function () {});
+        });
+      }
+
+      var installBtn = document.getElementById('btnInstallApp');
+      if (!installBtn) return;
+
+      var deferredPrompt = null;
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+      function showToastHint(message) {
+        var toast = document.getElementById('toast');
+        var toastText = document.getElementById('toastText');
+        if (!toast || !toastText) return;
+        toastText.textContent = message;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        window.clearTimeout(window.__pwaToastTimer);
+        window.__pwaToastTimer = window.setTimeout(function () {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 5000);
+      }
+
+      if (isIOS && !isStandalone) {
+        installBtn.classList.remove('hidden');
+      }
+
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        deferredPrompt = event;
+        if (!isStandalone) {
+          installBtn.classList.remove('hidden');
+        }
+      });
+
+      installBtn.addEventListener('click', function () {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function (choice) {
+            if (choice && choice.outcome === 'accepted') {
+              installBtn.classList.add('hidden');
+            }
+            deferredPrompt = null;
+          });
+          return;
+        }
+        if (isIOS) {
+          showToastHint('No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".');
+        }
+      });
+
+      window.addEventListener('appinstalled', function () {
+        deferredPrompt = null;
+        installBtn.classList.add('hidden');
+        showToastHint('App instalado! Agora você pode abrir direto da tela inicial.');
+      });
+    })();
+  </script>
 </body>
 </html>
