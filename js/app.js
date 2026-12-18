@@ -715,7 +715,9 @@ function openPurchaseModal(existing = null) {
         purchaseInstallments: existing?.purchaseInstallments || 0,
         purchaseInstallmentAmount: existing?.purchaseInstallmentAmount || 0,
         purchaseStartMonth: existing?.purchaseStartMonth || '',
-        linkedExpenseId: existing?.linkedExpenseId || ''
+        purchaseDownPayment: existing?.purchaseDownPayment || 0,
+        linkedExpenseId: existing?.linkedExpenseId || '',
+        linkedDownPaymentExpenseId: existing?.linkedDownPaymentExpenseId || ''
       };
       if (existing) {
         state.futurePurchases = state.futurePurchases.map(p => p.id === existing.id ? item : p);
@@ -747,7 +749,7 @@ function openBuyPurchaseCardModal(purchase) {
     `Comprar no Cartão — ${purchase.name}`,
     `
       <div class="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/35 border border-purple-200 dark:border-purple-500/30 text-xs text-purple-900 dark:text-purple-200">
-        Ao confirmar, a compra será marcada como <strong>Comprada no Cartão</strong> e lançada automaticamente nas <strong>Despesas Casal</strong> com o número de parcelas escolhido.
+        Ao confirmar, a compra será marcada como <strong>Comprada no Cartão</strong> e lançada automaticamente nas <strong>Despesas Casal</strong> (entrada no Pix, se houver, + parcelas do cartão).
       </div>
 
       <div>
@@ -764,7 +766,7 @@ function openBuyPurchaseCardModal(purchase) {
           <input id="buyCardPrice" name="price" type="text" inputmode="decimal" required value="${purchase.price ?? ''}" class="${INPUT_CLS}" />
         </div>
         <div>
-          <label class="${LABEL_CLS}">Parcelas</label>
+          <label class="${LABEL_CLS}">Parcelas no Cartão</label>
           <input id="buyCardInstallments" name="installments" type="number" min="1" max="60" required value="${purchase.purchaseInstallments || 1}" class="${INPUT_CLS}" />
         </div>
       </div>
@@ -774,6 +776,31 @@ function openBuyPurchaseCardModal(purchase) {
         ${[1, 3, 6, 10, 12].map(n => `
           <button type="button" data-card-inst-quick="${n}" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-purple-100 dark:hover:bg-purple-500/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer">${n}x</button>
         `).join('')}
+      </div>
+
+      <!-- Entrada no Pix (Opcional) + Botão Sem Entrada -->
+      <div class="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-500/30 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <label for="buyCardDownPayment" class="text-xs font-bold text-teal-900 dark:text-teal-200 flex items-center gap-1.5">
+            <i data-lucide="qr-code" class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"></i>
+            <span>Entrada no Pix (R$)</span>
+          </label>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${purchase.saved > 0 ? `
+              <button type="button" id="btnBuyCardUseSaved" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/35 text-[11px] font-semibold transition cursor-pointer">
+                Usar guardado (${formatBRL(purchase.saved)})
+              </button>
+            ` : ''}
+            <button type="button" id="btnBuyCardNoDown" aria-pressed="false" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-[11px] font-bold transition cursor-pointer">
+              Sem entrada
+            </button>
+          </div>
+        </div>
+        <input type="hidden" id="buyCardNoDownFlag" name="noDownPayment" value="0" />
+        <input id="buyCardDownPayment" name="downPayment" type="text" inputmode="decimal" value="${purchase.purchaseDownPayment > 0 ? purchase.purchaseDownPayment : ''}" placeholder="Ex: 400,00 (ou clique em Sem entrada)" class="${INPUT_CLS}" />
+        <p id="buyCardDownHint" class="text-[11px] text-teal-800/85 dark:text-teal-200/80">
+          Se deu entrada no Pix, ela será lançada como <strong>Pix</strong> no mês da 1ª parcela e descontada do valor no cartão.
+        </p>
       </div>
 
       <div class="grid grid-cols-3 gap-2.5">
@@ -800,54 +827,89 @@ function openBuyPurchaseCardModal(purchase) {
       const startMonth = clampMonthKey(fd.get('startMonth') || activeKey);
       const owner = String(fd.get('owner') || purchase.owner || state.activeProfile);
       const rate = Math.max(0, parseMoney(fd.get('interestRate')));
+      const isNoDown = String(fd.get('noDownPayment') || '0') === '1';
+      const rawDown = isNoDown ? 0 : Math.max(0, parseMoney(fd.get('downPayment')));
+      const downPayment = Number(Math.min(totalVal, rawDown).toFixed(2));
+      const cardBase = Number(Math.max(0, totalVal - downPayment).toFixed(2));
 
-      const installmentVal = installments > 1 && rate > 0
-        ? Number(calcFinancing(totalVal, rate, installments, false).installment.toFixed(2))
-        : Number((totalVal / installments).toFixed(2));
-      const finalTotal = Number((installmentVal * installments).toFixed(2));
+      const installmentVal = cardBase > 0
+        ? (installments > 1 && rate > 0
+            ? Number(calcFinancing(cardBase, rate, installments, false).installment.toFixed(2))
+            : Number((cardBase / installments).toFixed(2)))
+        : 0;
+      const cardTotal = cardBase > 0 ? Number((installmentVal * installments).toFixed(2)) : 0;
+      const finalTotal = Number((downPayment + cardTotal).toFixed(2));
 
-      const expenseId = 'exp-' + Date.now();
-      const newExpense = installments === 1
-        ? {
-            id: expenseId,
-            name: purchase.name,
-            owner,
-            category: 'Variável',
-            paymentMethod: 'Cartão',
-            cardId,
-            amount: totalVal,
-            monthlyAmounts: { [startMonth]: totalVal },
-            excludedMonths: [],
-            paidMonths: [],
-            limit: 0,
-            isDebt: false,
-            startMonth,
-            endMonth: startMonth,
-            remainingMonths: 0,
-            interestRate: 0,
-            hasIof: false
-          }
-        : {
-            id: expenseId,
-            name: purchase.name,
-            owner,
-            category: 'Dívida',
-            paymentMethod: 'Cartão',
-            cardId,
-            amount: installmentVal,
-            monthlyAmounts: {},
-            excludedMonths: [],
-            paidMonths: [],
-            limit: 0,
-            isDebt: true,
-            startMonth,
-            endMonth: '',
-            remainingMonths: installments,
-            interestRate: rate,
-            hasIof: false
-          };
+      const now = Date.now();
+      let downExpenseId = '';
+      if (downPayment > 0) {
+        downExpenseId = 'exp-pix-' + now;
+        state.expenses.push({
+          id: downExpenseId,
+          name: `${purchase.name} (Entrada Pix)`,
+          owner,
+          category: 'Variável',
+          paymentMethod: 'Pix',
+          cardId: '',
+          amount: downPayment,
+          monthlyAmounts: { [startMonth]: downPayment },
+          excludedMonths: [],
+          paidMonths: [],
+          limit: 0,
+          isDebt: false,
+          startMonth,
+          endMonth: startMonth,
+          remainingMonths: 0,
+          interestRate: 0,
+          hasIof: false
+        });
+      }
 
-      state.expenses.push(newExpense);
+      let cardExpenseId = '';
+      if (cardBase > 0) {
+        cardExpenseId = 'exp-' + (now + 1);
+        const newCardExpense = installments === 1
+          ? {
+              id: cardExpenseId,
+              name: purchase.name,
+              owner,
+              category: 'Variável',
+              paymentMethod: 'Cartão',
+              cardId,
+              amount: cardBase,
+              monthlyAmounts: { [startMonth]: cardBase },
+              excludedMonths: [],
+              paidMonths: [],
+              limit: 0,
+              isDebt: false,
+              startMonth,
+              endMonth: startMonth,
+              remainingMonths: 0,
+              interestRate: 0,
+              hasIof: false
+            }
+          : {
+              id: cardExpenseId,
+              name: purchase.name,
+              owner,
+              category: 'Dívida',
+              paymentMethod: 'Cartão',
+              cardId,
+              amount: installmentVal,
+              monthlyAmounts: {},
+              excludedMonths: [],
+              paidMonths: [],
+              limit: 0,
+              isDebt: true,
+              startMonth,
+              endMonth: '',
+              remainingMonths: installments,
+              interestRate: rate,
+              hasIof: false
+            };
+        state.expenses.push(newCardExpense);
+      }
+
       state.futurePurchases = state.futurePurchases.map(p => {
         if (p.id !== purchase.id) return p;
         return {
@@ -857,19 +919,52 @@ function openBuyPurchaseCardModal(purchase) {
           purchased: true,
           purchasedAt: new Date().toLocaleDateString('pt-BR'),
           purchaseMode: 'card',
-          purchaseCardId: cardId,
-          purchaseCardName: cardObj ? cardObj.name : 'Cartão',
-          purchaseInstallments: installments,
+          purchaseCardId: cardBase > 0 ? cardId : '',
+          purchaseCardName: cardBase > 0 ? (cardObj ? cardObj.name : 'Cartão') : '',
+          purchaseInstallments: cardBase > 0 ? installments : 0,
           purchaseInstallmentAmount: installmentVal,
           purchaseStartMonth: startMonth,
-          linkedExpenseId: expenseId
+          purchaseDownPayment: downPayment,
+          linkedExpenseId: cardExpenseId,
+          linkedDownPaymentExpenseId: downExpenseId
         };
       });
 
       const cardLabel = cardObj ? cardObj.name : 'Cartão';
-      commitAndRender(`"${purchase.name}" lançada no ${cardLabel} (${installments}x de ${formatBRL(installmentVal)}) nas Despesas!`);
+      const toastMsg = downPayment > 0 && cardBase > 0
+        ? `"${purchase.name}" lançada: Pix ${formatBRL(downPayment)} + ${cardLabel} (${installments}x de ${formatBRL(installmentVal)})!`
+        : downPayment > 0
+          ? `"${purchase.name}" lançada 100% no Pix (${formatBRL(downPayment)}) nas Despesas!`
+          : `"${purchase.name}" lançada no ${cardLabel} (${installments}x de ${formatBRL(installmentVal)}) nas Despesas!`;
+      commitAndRender(toastMsg);
     }
   );
+
+  const downInput = document.getElementById('buyCardDownPayment');
+  const noDownFlag = document.getElementById('buyCardNoDownFlag');
+  const btnNoDown = document.getElementById('btnBuyCardNoDown');
+  const btnUseSaved = document.getElementById('btnBuyCardUseSaved');
+  const downHint = document.getElementById('buyCardDownHint');
+
+  const setNoDownState = isNoDown => {
+    if (!noDownFlag || !downInput || !btnNoDown) return;
+    noDownFlag.value = isNoDown ? '1' : '0';
+    btnNoDown.setAttribute('aria-pressed', isNoDown ? 'true' : 'false');
+    if (isNoDown) {
+      downInput.value = '';
+      downInput.disabled = true;
+      downInput.classList.add('opacity-50', 'cursor-not-allowed');
+      btnNoDown.textContent = '✓ Sem entrada';
+      btnNoDown.className = 'px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 border border-slate-900 dark:border-emerald-500 text-[11px] font-bold transition cursor-pointer';
+      if (downHint) downHint.innerHTML = 'Marcado como <strong>sem entrada</strong> &mdash; 100% do valor será lançado no cartão.';
+    } else {
+      downInput.disabled = false;
+      downInput.classList.remove('opacity-50', 'cursor-not-allowed');
+      btnNoDown.textContent = 'Sem entrada';
+      btnNoDown.className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-[11px] font-bold transition cursor-pointer';
+      if (downHint) downHint.innerHTML = 'Se deu entrada no Pix, ela será lançada como <strong>Pix</strong> no mês da 1ª parcela e descontada do valor no cartão.';
+    }
+  };
 
   const updateBuyCardPreview = () => {
     const preview = document.getElementById('buyCardPreview');
@@ -880,34 +975,72 @@ function openBuyPurchaseCardModal(purchase) {
     const startMk = clampMonthKey(document.getElementById('buyCardStartMonth')?.value || activeKey);
     const cardId = document.getElementById('buyCardSelect')?.value || '';
     const cardObj = (state.cards || []).find(c => c.id === cardId) || null;
+    const isNoDown = noDownFlag?.value === '1';
+    const rawDown = isNoDown ? 0 : Math.max(0, parseMoney(downInput?.value));
+    const down = Number(Math.min(price, rawDown).toFixed(2));
+    const cardBase = Number(Math.max(0, price - down).toFixed(2));
 
-    const instVal = inst > 1 && rate > 0
-      ? Number(calcFinancing(price, rate, inst, false).installment.toFixed(2))
-      : Number((price / inst).toFixed(2));
-    const totalWithRate = Number((instVal * inst).toFixed(2));
+    const instVal = cardBase > 0
+      ? (inst > 1 && rate > 0
+          ? Number(calcFinancing(cardBase, rate, inst, false).installment.toFixed(2))
+          : Number((cardBase / inst).toFixed(2)))
+      : 0;
+    const totalCardWithRate = cardBase > 0 ? Number((instVal * inst).toFixed(2)) : 0;
     const endMk = shiftMonthKeyRaw(startMk, inst - 1);
-    const periodText = inst === 1
-      ? `Cobrança única em ${formatMonthLabel(startMk, false)}`
-      : `${formatMonthLabel(startMk, false)} até ${formatMonthLabel(endMk, false)} (encerra automaticamente)`;
+    const periodText = cardBase <= 0
+      ? `Pagamento integral no Pix em ${formatMonthLabel(startMk, false)}`
+      : inst === 1
+        ? `Cobrança única no cartão em ${formatMonthLabel(startMk, false)}`
+        : `${formatMonthLabel(startMk, false)} até ${formatMonthLabel(endMk, false)} (encerra automaticamente)`;
 
     let limitLine = '';
-    if (cardObj) {
+    if (cardObj && cardBase > 0) {
       const usage = computeCardUsage(cardObj, state.expenses, startMk);
-      const fits = totalWithRate <= usage.remainingBankLimit;
+      const fits = totalCardWithRate <= usage.remainingBankLimit;
       limitLine = `<div class="${fits ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${fits ? `Cabe no limite livre do ${escapeHtml(cardObj.name)} (${formatBRL(usage.remainingBankLimit)})` : `Atenção: ultrapassa o limite livre do ${escapeHtml(cardObj.name)} (${formatBRL(usage.remainingBankLimit)})`}</div>`;
     }
 
+    const pixLine = down > 0
+      ? `<div class="flex items-center justify-between gap-2 text-teal-700 dark:text-teal-300 font-semibold">
+           <span>Entrada no Pix (${formatMonthLabel(startMk, false)}):</span>
+           <strong>${formatBRL(down)}</strong>
+         </div>`
+      : `<div class="flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
+           <span>Entrada no Pix:</span>
+           <span class="font-semibold">Sem entrada</span>
+         </div>`;
+
+    const cardLine = cardBase > 0
+      ? `<div class="flex items-center justify-between gap-2">
+           <span class="text-slate-600 dark:text-slate-400">${down > 0 ? 'Restante no Cartão:' : 'Parcela no Cartão:'}</span>
+           <strong class="text-sm font-extrabold text-purple-700 dark:text-purple-300">${inst}x de ${formatBRL(instVal)}</strong>
+         </div>`
+      : '';
+
     preview.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-slate-600 dark:text-slate-400">Parcela nas Despesas:</span>
-        <strong class="text-sm font-extrabold text-purple-700 dark:text-purple-300">${inst}x de ${formatBRL(instVal)}</strong>
-      </div>
-      <div class="text-slate-500 dark:text-slate-400">${escapeHtml(periodText)}${rate > 0 && inst > 1 ? ` &bull; Total c/ juros: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(totalWithRate)}</strong>` : ''}</div>
+      ${pixLine}
+      ${cardLine}
+      <div class="text-slate-500 dark:text-slate-400">${escapeHtml(periodText)}${rate > 0 && inst > 1 && cardBase > 0 ? ` &bull; Total cartão c/ juros: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(totalCardWithRate)}</strong>` : ''}</div>
       ${limitLine}
     `;
   };
 
-  ['buyCardSelect', 'buyCardPrice', 'buyCardInstallments', 'buyCardStartMonth', 'buyCardRate'].forEach(id => {
+  btnNoDown?.addEventListener('click', () => {
+    const currentlyNoDown = noDownFlag?.value === '1';
+    setNoDownState(!currentlyNoDown);
+    if (currentlyNoDown) downInput?.focus();
+    updateBuyCardPreview();
+  });
+
+  btnUseSaved?.addEventListener('click', () => {
+    setNoDownState(false);
+    const price = Math.max(0, parseMoney(document.getElementById('buyCardPrice')?.value));
+    const useVal = price > 0 ? Math.min(price, purchase.saved) : purchase.saved;
+    if (downInput) downInput.value = useVal;
+    updateBuyCardPreview();
+  });
+
+  ['buyCardSelect', 'buyCardPrice', 'buyCardInstallments', 'buyCardStartMonth', 'buyCardRate', 'buyCardDownPayment'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('input', updateBuyCardPreview);
@@ -925,7 +1058,6 @@ function openBuyPurchaseCardModal(purchase) {
   });
   updateBuyCardPreview();
 }
-
 function openNegotiationModal(existing = null) {
   openModal(
     existing ? 'Editar Negociação Serasa' : 'Nova Negociação no Serasa',
@@ -1472,9 +1604,10 @@ document.addEventListener('DOMContentLoaded', () => {
       state.futurePurchases = state.futurePurchases.map(x => {
         if (x.id !== id) return x;
         markedDone = !x.purchased;
-        if (!markedDone && x.linkedExpenseId) {
+        if (!markedDone && (x.linkedExpenseId || x.linkedDownPaymentExpenseId)) {
           const beforeLen = state.expenses.length;
-          state.expenses = state.expenses.filter(exp => exp.id !== x.linkedExpenseId);
+          const idsToRemove = new Set([x.linkedExpenseId, x.linkedDownPaymentExpenseId].filter(Boolean));
+          state.expenses = state.expenses.filter(exp => !idsToRemove.has(exp.id));
           removedExpense = state.expenses.length < beforeLen;
         }
         return {
@@ -1482,12 +1615,14 @@ document.addEventListener('DOMContentLoaded', () => {
           purchased: markedDone,
           purchasedAt: markedDone ? new Date().toLocaleDateString('pt-BR') : null,
           purchaseMode: markedDone ? 'save' : (x.purchaseMode === 'card' && !removedExpense ? 'card' : 'save'),
-          purchaseCardId: markedDone ? '' : '',
-          purchaseCardName: markedDone ? '' : '',
-          purchaseInstallments: markedDone ? 0 : 0,
-          purchaseInstallmentAmount: markedDone ? 0 : 0,
-          purchaseStartMonth: markedDone ? '' : '',
-          linkedExpenseId: markedDone ? '' : ''
+          purchaseCardId: '',
+          purchaseCardName: '',
+          purchaseInstallments: 0,
+          purchaseInstallmentAmount: 0,
+          purchaseStartMonth: '',
+          purchaseDownPayment: 0,
+          linkedExpenseId: '',
+          linkedDownPaymentExpenseId: ''
         };
       });
       commitAndRender(
