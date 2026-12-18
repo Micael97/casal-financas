@@ -1357,9 +1357,12 @@ function renderComprasTab(appState) {
       const cardDot = linkedCard && typeof resolveCardTheme === 'function'
         ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${resolveCardTheme(linkedCard).dotColor};"></span>`
         : '';
-      const hasLinkedExpense = Boolean(p.linkedExpenseId && (appState.expenses || []).some(e => e.id === p.linkedExpenseId));
-      const instCount = Math.max(1, Number(p.purchaseInstallments) || 1);
-      const instVal = Number(p.purchaseInstallmentAmount) || (p.price / instCount);
+      const downPayment = Math.max(0, Number(p.purchaseDownPayment) || 0);
+      const hasLinkedCardExp = Boolean(p.linkedExpenseId && (appState.expenses || []).some(e => e.id === p.linkedExpenseId));
+      const hasLinkedDownExp = Boolean(p.linkedDownPaymentExpenseId && (appState.expenses || []).some(e => e.id === p.linkedDownPaymentExpenseId));
+      const hasLinkedExpense = hasLinkedCardExp || hasLinkedDownExp;
+      const instCount = Math.max(0, Number(p.purchaseInstallments) || 0);
+      const instVal = Number(p.purchaseInstallmentAmount) || (instCount > 0 ? Math.max(0, p.price - downPayment) / instCount : 0);
       const startLabel = p.purchaseStartMonth ? formatMonthLabel(p.purchaseStartMonth, false) : '';
 
       return `
@@ -1373,7 +1376,7 @@ function renderComprasTab(appState) {
                   ${isDone ? `
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">COMPRADA ✓${p.purchasedAt ? ` • ${escapeHtml(p.purchasedAt)}` : ''}</span>
                     ${isCardMode
-                      ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-500/35">${cardDot}Cartão • ${escapeHtml(cardDisplayName)} (${instCount}x)</span>`
+                      ? `${downPayment > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-500/35">Entrada Pix: ${formatBRL(downPayment)}</span>` : ''}${instCount > 0 && instVal > 0 ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-500/35">${cardDot}Cartão • ${escapeHtml(cardDisplayName)} (${instCount}x)</span>` : ''}`
                       : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-200">À Vista / Guardado</span>`
                     }
                   ` : `
@@ -1384,7 +1387,11 @@ function renderComprasTab(appState) {
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   ${isDone
                     ? (isCardMode
-                        ? `Total: <strong class="text-purple-700 dark:text-purple-300">${formatBRL(p.price)}</strong> &bull; <strong class="text-slate-800 dark:text-slate-200">${instCount}x de ${formatBRL(instVal)}</strong>${startLabel ? ` (início ${escapeHtml(startLabel)})` : ''}`
+                        ? (downPayment > 0 && instCount > 0 && instVal > 0
+                            ? `Total: <strong class="text-purple-700 dark:text-purple-300">${formatBRL(p.price)}</strong> &bull; Pix: <strong class="text-teal-700 dark:text-teal-300">${formatBRL(downPayment)}</strong> &bull; Cartão: <strong class="text-slate-800 dark:text-slate-200">${instCount}x de ${formatBRL(instVal)}</strong>${startLabel ? ` (${escapeHtml(startLabel)})` : ''}`
+                            : downPayment > 0
+                              ? `Total: <strong class="text-teal-700 dark:text-teal-300">${formatBRL(p.price)}</strong> &bull; Entrada 100% Pix${startLabel ? ` (${escapeHtml(startLabel)})` : ''}`
+                              : `Total: <strong class="text-purple-700 dark:text-purple-300">${formatBRL(p.price)}</strong> &bull; <strong class="text-slate-800 dark:text-slate-200">${instCount}x de ${formatBRL(instVal)}</strong>${startLabel ? ` (início ${escapeHtml(startLabel)})` : ''}`)
                         : `Valor: <strong class="text-emerald-700 dark:text-emerald-400">${formatBRL(p.price)}</strong> &bull; Meta conquistada!`)
                     : `Meta: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(p.price)}</strong> &bull; Guardado: <strong class="text-emerald-700 dark:text-emerald-400">${formatBRL(p.saved)}</strong>`
                   }
@@ -1402,7 +1409,7 @@ function renderComprasTab(appState) {
 
             <div class="mt-3">
               <div class="flex justify-between text-xs mb-1">
-                <span class="font-semibold ${isDone ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}">${isDone ? (isCardMode && hasLinkedExpense ? 'Lançada nas Despesas do Cartão!' : 'Compra realizada!') : `${pct.toFixed(0)}% concluído`}</span>
+                <span class="font-semibold ${isDone ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}">${isDone ? (isCardMode && hasLinkedExpense ? (hasLinkedDownExp && hasLinkedCardExp ? 'Lançada nas Despesas (Pix + Cartão)!' : hasLinkedDownExp ? 'Entrada Pix lançada nas Despesas!' : 'Lançada nas Despesas do Cartão!') : 'Compra realizada!') : `${pct.toFixed(0)}% concluído`}</span>
                 <span class="text-slate-500 dark:text-slate-400">${isDone ? 'Concluído' : missing === 0 ? 'Pronto para comprar à vista!' : `Faltam ${formatBRL(missing)}`}</span>
               </div>
               <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
