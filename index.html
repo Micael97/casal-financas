@@ -14,7 +14,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-10" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-11" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -36,7 +36,7 @@
               <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium leading-snug mt-0.5 space-y-0.5">
                 <div>&bull; Micael &amp; Adria</div>
                 <div>&bull; Foco: Zero Dívidas</div>
-                <div>&bull; Objetivo R$ 250 - mês Conta Conjunta</div>
+                <div>&bull; Objetivo: R$ 250 - mês Conta Conjunta</div>
               </div>
             </div>
           </div>
@@ -476,7 +476,7 @@
       </div>
 
       <!-- Resumo da Meta -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="metaSummaryGrid"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="metaSummaryGrid"></div>
 
       <!-- Limite de Gasto do Casal & Por que Fazer -->
       <div class="card-surface p-5 sm:p-6">
@@ -495,11 +495,15 @@
                 <span>Ajustar teto máximo de gastos mensais:</span>
                 <strong id="limitValueDisplay" class="text-indigo-700 dark:text-indigo-300 text-sm">R$ 0,00</strong>
               </div>
-              <input id="spendingLimitSlider" type="range" min="50" max="90" step="5" value="75" class="w-full accent-indigo-600 cursor-pointer" />
+              <div class="flex items-center gap-2">
+                <button type="button" data-action="set-spending-limit" data-delta="-5" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 text-xs font-bold transition cursor-pointer shrink-0" title="Reduzir 5%">-5%</button>
+                <input id="spendingLimitSlider" type="range" min="50" max="90" step="5" value="75" class="flex-1 w-full accent-indigo-600 cursor-pointer" />
+                <button type="button" data-action="set-spending-limit" data-delta="5" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 text-xs font-bold transition cursor-pointer shrink-0" title="Aumentar 5%">+5%</button>
+              </div>
               <div class="flex justify-between text-[11px] text-slate-400 dark:text-slate-500">
-                <span>50% (Agressivo)</span>
-                <span>70% (Ideal c/ dívidas)</span>
-                <span>90% (Apertado)</span>
+                <button type="button" data-action="set-spending-limit" data-pct="50" class="hover:text-indigo-600 dark:hover:text-indigo-300 transition cursor-pointer">50% (Agressivo)</button>
+                <button type="button" data-action="set-spending-limit" data-pct="70" class="hover:text-indigo-600 dark:hover:text-indigo-300 transition cursor-pointer">70% (Ideal c/ dívidas)</button>
+                <button type="button" data-action="set-spending-limit" data-pct="90" class="hover:text-indigo-600 dark:hover:text-indigo-300 transition cursor-pointer">90% (Apertado)</button>
               </div>
               <div id="limitComparisonBar" class="pt-1"></div>
             </div>
@@ -678,11 +682,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-10"></script>
-  <script src="js/data.js?v=2027-10"></script>
-  <script src="js/charts.js?v=2027-10"></script>
-  <script src="js/ui.js?v=2027-10"></script>
-  <script src="js/app.js?v=2027-10"></script>
-  <script src="js/firebase.js?v=2027-10"></script>
+  <script src="js/finance.js?v=2027-11"></script>
+  <script src="js/data.js?v=2027-11"></script>
+  <script src="js/charts.js?v=2027-11"></script>
+  <script src="js/ui.js?v=2027-11"></script>
+  <script src="js/app.js?v=2027-11"></script>
+  <script src="js/firebase.js?v=2027-11"></script>
 </body>
 </html>
