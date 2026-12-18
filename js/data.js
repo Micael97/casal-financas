@@ -392,10 +392,10 @@ function getDefaultState() {
       }
     ],
     futurePurchases: [
-      { id: 'pur-1', name: 'Máquina de Lavar 12kg', owner: 'Casal', priority: 'Alta', price: 2200, saved: 400, purchased: false, purchasedAt: null },
-      { id: 'pur-2', name: 'Curso de Especialização', owner: 'Adria', priority: 'Alta', price: 1200, saved: 350, purchased: false, purchasedAt: null },
-      { id: 'pur-3', name: 'Notebook para Trabalho', owner: 'Micael', priority: 'Média', price: 3500, saved: 300, purchased: false, purchasedAt: null },
-      { id: 'pur-4', name: 'Viagem de Fim de Ano', owner: 'Casal', priority: 'Baixa', price: 3000, saved: 250, purchased: false, purchasedAt: null }
+      { id: 'pur-1', name: 'Máquina de Lavar 12kg', owner: 'Casal', priority: 'Alta', price: 2200, saved: 400, purchased: false, purchasedAt: null, purchaseMode: 'save' },
+      { id: 'pur-2', name: 'Curso de Especialização', owner: 'Adria', priority: 'Alta', price: 1200, saved: 350, purchased: false, purchasedAt: null, purchaseMode: 'save' },
+      { id: 'pur-3', name: 'Notebook para Trabalho', owner: 'Micael', priority: 'Média', price: 3500, saved: 300, purchased: false, purchasedAt: null, purchaseMode: 'save' },
+      { id: 'pur-4', name: 'Viagem de Fim de Ano', owner: 'Casal', priority: 'Baixa', price: 3000, saved: 250, purchased: false, purchasedAt: null, purchaseMode: 'save' }
     ]
   };
 }
@@ -448,9 +448,25 @@ function normalizeState(parsed) {
     ? parsed.futurePurchases.map(p => ({
         purchased: false,
         purchasedAt: null,
+        purchaseMode: 'save',
+        purchaseCardId: '',
+        purchaseCardName: '',
+        purchaseInstallments: 0,
+        purchaseInstallmentAmount: 0,
+        purchaseStartMonth: '',
+        linkedExpenseId: '',
         ...p,
         purchased: Boolean(p && p.purchased),
-        purchasedAt: (p && p.purchased && p.purchasedAt) ? String(p.purchasedAt) : null
+        purchasedAt: (p && p.purchased && p.purchasedAt) ? String(p.purchasedAt) : null,
+        purchaseMode: (p && p.purchaseMode === 'card') ? 'card' : 'save',
+        purchaseCardId: (p && p.purchaseCardId) ? String(p.purchaseCardId) : '',
+        purchaseCardName: (p && p.purchaseCardName) ? String(p.purchaseCardName) : '',
+        purchaseInstallments: Math.max(0, parseInt(p && p.purchaseInstallments, 10) || 0),
+        purchaseInstallmentAmount: Math.max(0, Number(p && p.purchaseInstallmentAmount) || 0),
+        purchaseStartMonth: (p && /^\d{4}-\d{2}$/.test(String(p.purchaseStartMonth || '')) && p.purchaseStartMonth >= '2027-01' && p.purchaseStartMonth <= '2027-12')
+          ? p.purchaseStartMonth
+          : '',
+        linkedExpenseId: (p && p.linkedExpenseId) ? String(p.linkedExpenseId) : ''
       }))
     : def.futurePurchases;
   const expenses = Array.isArray(parsed.expenses)
