@@ -454,7 +454,9 @@ function normalizeState(parsed) {
         purchaseInstallments: 0,
         purchaseInstallmentAmount: 0,
         purchaseStartMonth: '',
+        purchaseDownPayment: 0,
         linkedExpenseId: '',
+        linkedDownPaymentExpenseId: '',
         ...p,
         purchased: Boolean(p && p.purchased),
         purchasedAt: (p && p.purchased && p.purchasedAt) ? String(p.purchasedAt) : null,
@@ -466,7 +468,9 @@ function normalizeState(parsed) {
         purchaseStartMonth: (p && /^\d{4}-\d{2}$/.test(String(p.purchaseStartMonth || '')) && p.purchaseStartMonth >= '2027-01' && p.purchaseStartMonth <= '2027-12')
           ? p.purchaseStartMonth
           : '',
-        linkedExpenseId: (p && p.linkedExpenseId) ? String(p.linkedExpenseId) : ''
+        purchaseDownPayment: Math.max(0, Number(p && p.purchaseDownPayment) || 0),
+        linkedExpenseId: (p && p.linkedExpenseId) ? String(p.linkedExpenseId) : '',
+        linkedDownPaymentExpenseId: (p && p.linkedDownPaymentExpenseId) ? String(p.linkedDownPaymentExpenseId) : ''
       }))
     : def.futurePurchases;
   const expenses = Array.isArray(parsed.expenses)
