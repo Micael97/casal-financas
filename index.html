@@ -2,17 +2,28 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="viewportMeta" name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('financas_view_mode') === 'desktop') {
+          var vp = document.getElementById('viewportMeta');
+          if (vp) vp.setAttribute('content', 'width=1280, user-scalable=yes');
+          document.documentElement.classList.add('force-desktop-mode');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <title>Finanças do Casal — Micael &amp; Adria</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2027-16" />
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2027-16" />
-  <link rel="manifest" href="manifest.webmanifest?v=2027-16" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2027-17" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2027-17" />
+  <link rel="manifest" href="manifest.webmanifest?v=2027-17" />
   <meta name="theme-color" content="#059669" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Finanças" />
-  <link rel="apple-touch-icon" href="icon-512.png?v=2027-16" />
+  <link rel="apple-touch-icon" href="icon-512.png?v=2027-17" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -22,7 +33,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-16" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-17" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -98,6 +109,10 @@
             <button id="btnCloudAuth" type="button" title="Entrar com Google para sincronizar PC e celular" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/35 transition">
               <i id="cloudAuthIcon" data-lucide="cloud-off" class="w-3.5 h-3.5"></i>
               <span id="cloudAuthLabel">Entrar Google</span>
+            </button>
+            <button id="btnViewMode" type="button" title="Alternar entre Modo Celular e Modo PC" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 border border-sky-200 dark:border-sky-500/35 transition cursor-pointer">
+              <i id="viewModeIcon" data-lucide="monitor" class="w-3.5 h-3.5"></i>
+              <span id="viewModeLabel">Modo PC</span>
             </button>
             <button id="btnToggleTheme" type="button" title="Alternar modo claro e escuro" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-amber-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
               <i id="themeToggleIcon" data-lucide="moon" class="w-3.5 h-3.5"></i>
@@ -776,19 +791,19 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-16"></script>
-  <script src="js/data.js?v=2027-16"></script>
-  <script src="js/charts.js?v=2027-16"></script>
-  <script src="js/ui.js?v=2027-16"></script>
-  <script src="js/app.js?v=2027-16"></script>
-  <script src="js/firebase.js?v=2027-16"></script>
+  <script src="js/finance.js?v=2027-17"></script>
+  <script src="js/data.js?v=2027-17"></script>
+  <script src="js/charts.js?v=2027-17"></script>
+  <script src="js/ui.js?v=2027-17"></script>
+  <script src="js/app.js?v=2027-17"></script>
+  <script src="js/firebase.js?v=2027-17"></script>
 
   <!-- Registro PWA (Instalável no PC, Android e iPhone) -->
   <script>
     (function () {
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('./sw.js?v=2027-16').catch(function () {});
+          navigator.serviceWorker.register('./sw.js?v=2027-17').catch(function () {});
         });
       }
 
@@ -846,6 +861,63 @@
         installBtn.classList.add('hidden');
         showToastHint('App instalado! Agora você pode abrir direto da tela inicial.');
       });
+
+      // Alternar Modo PC / Modo Celular (útil no app instalado no celular)
+      var viewModeBtn = document.getElementById('btnViewMode');
+      var viewModeIcon = document.getElementById('viewModeIcon');
+      var viewModeLabel = document.getElementById('viewModeLabel');
+      var viewportMeta = document.getElementById('viewportMeta');
+      var VIEW_MODE_KEY = 'financas_view_mode';
+
+      function applyViewMode(mode, notify) {
+        var isDesktop = mode === 'desktop';
+        if (viewportMeta) {
+          viewportMeta.setAttribute(
+            'content',
+            isDesktop ? 'width=1280, user-scalable=yes' : 'width=device-width, initial-scale=1.0'
+          );
+        }
+        document.documentElement.classList.toggle('force-desktop-mode', isDesktop);
+        if (viewModeLabel) {
+          viewModeLabel.textContent = isDesktop ? 'Modo Celular' : 'Modo PC';
+        }
+        if (viewModeIcon) {
+          viewModeIcon.setAttribute('data-lucide', isDesktop ? 'smartphone' : 'monitor');
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+          }
+        }
+        if (viewModeBtn) {
+          viewModeBtn.title = isDesktop
+            ? 'Voltar para o Modo Celular'
+            : 'Ver em Modo PC (tela inteira)';
+        }
+        try {
+          localStorage.setItem(VIEW_MODE_KEY, isDesktop ? 'desktop' : 'mobile');
+        } catch (e) {}
+        window.setTimeout(function () {
+          window.dispatchEvent(new Event('resize'));
+        }, 120);
+        if (notify) {
+          showToastHint(isDesktop ? 'Modo PC ativado! Dê zoom com os dedos se quiser.' : 'Modo Celular ativado!');
+        }
+      }
+
+      if (viewModeBtn) {
+        var savedMode = 'mobile';
+        try {
+          savedMode = localStorage.getItem(VIEW_MODE_KEY) === 'desktop' ? 'desktop' : 'mobile';
+        } catch (e) {}
+        applyViewMode(savedMode, false);
+
+        viewModeBtn.addEventListener('click', function () {
+          var current = 'mobile';
+          try {
+            current = localStorage.getItem(VIEW_MODE_KEY) === 'desktop' ? 'desktop' : 'mobile';
+          } catch (e) {}
+          applyViewMode(current === 'desktop' ? 'mobile' : 'desktop', true);
+        });
+      }
     })();
   </script>
 </body>
