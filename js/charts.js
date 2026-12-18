@@ -251,7 +251,6 @@ function renderCharts(snap, projRows) {
     }
   }
 }
-
 const mesLineValueLabelsPlugin = {
   id: 'mesLineValueLabels',
   afterDatasetsDraw(chart) {
@@ -265,6 +264,9 @@ const mesLineValueLabelsPlugin = {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = compact ? '700 9px Inter, sans-serif' : '700 10px Inter, sans-serif';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    const haloColor = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)';
 
     chart.data.datasets.forEach((ds, dsIdx) => {
       if (ds.showValueLabels === false) return;
@@ -272,26 +274,52 @@ const mesLineValueLabelsPlugin = {
       if (!meta || meta.hidden) return;
 
       const labelColor = ds.valueLabelColor || ds.borderColor || (isDark ? '#e2e8f0' : '#0f172a');
-      ctx.fillStyle = labelColor;
 
       meta.data.forEach((pt, idx) => {
         const val = Number(ds.data[idx]) || 0;
         if (val <= 0) return;
 
         const text = formatChartValue(val, compact);
-        let y = pt.y - 9;
+        const halfW = ctx.measureText(text).width / 2;
+        const x = Math.min(chartArea.right - halfW - 2, Math.max(chartArea.left + halfW + 2, pt.x));
 
-        // Evita sobreposição vertical quando duas linhas ficam próximas no mesmo mês
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const clash = placed.some(p => Math.abs(p.x - pt.x) < 28 && Math.abs(p.y - y) < 12);
-          if (!clash) break;
-          y = attempt === 0 ? pt.y + 14 : y - 12;
+        // Posiciona acima do ponto por padrão; se estiver muito perto do topo, joga abaixo sem encostar no ponto
+        let placeBelow = (pt.y - 10) < (chartArea.top + 8);
+        let y = placeBelow ? pt.y + 10 : pt.y - 9;
+
+        // Só muda de lado se colidir com rótulo de OUTRA linha no mesmo ponto
+        const clashesOther = candidateY => placed.some(p =>
+          p.dsIdx !== dsIdx &&
+          Math.abs(p.x - x) < (halfW + p.halfW + 3) &&
+          Math.abs(p.y - candidateY) < 13
+        );
+
+        if (clashesOther(y)) {
+          const altBelow = !placeBelow;
+          const altY = altBelow ? pt.y + 10 : pt.y - 9;
+          if (!clashesOther(altY)) {
+            placeBelow = altBelow;
+            y = altY;
+          } else {
+            y = placeBelow ? y + 12 : y - 12;
+          }
         }
 
-        y = Math.min(chartArea.bottom - 4, Math.max(chartArea.top + 10, y));
-        const x = Math.min(chartArea.right - 12, Math.max(chartArea.left + 12, pt.x));
-        placed.push({ x, y });
+        // Em telas muito estreitas, evita encavalar dois rótulos consecutivos da mesma linha
+        const clashesSame = placed.some(p =>
+          p.dsIdx === dsIdx &&
+          Math.abs(p.x - x) < (halfW + p.halfW + 2) &&
+          Math.abs(p.y - y) < 11
+        );
+        if (clashesSame) return;
+
+        ctx.textBaseline = placeBelow ? 'top' : 'bottom';
+        ctx.strokeStyle = haloColor;
+        ctx.fillStyle = labelColor;
+        ctx.strokeText(text, x, y);
         ctx.fillText(text, x, y);
+
+        placed.push({ dsIdx, x, y: placeBelow ? y + 5 : y - 5, halfW });
       });
     });
 
@@ -299,20 +327,43 @@ const mesLineValueLabelsPlugin = {
   }
 };
 
+function getHexLuminance(hex) {
+  const clean = String(hex || '').trim().replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 128;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
 function resolveCardLineColor(card, idx, isDark) {
   const fallbackPalette = isDark
-    ? ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#2dd4bf']
-    : ['#0284c7', '#7c3aed', '#059669', '#d97706', '#e11d48', '#0d9488'];
+    ? ['#38bdf8', '#c084fc', '#4ade80', '#fbbf24', '#fb7185', '#2dd4bf']
+    : ['#009ee3', '#7c3aed', '#16a34a', '#d97706', '#e11d48', '#0d9488'];
+
+  const normalizedName = String(card?.name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  // Cores oficiais de alto contraste por banco (evita linha preta invisível no modo escuro)
+  if (normalizedName.includes('mercado')) return isDark ? '#38bdf8' : '#009ee3';
+  if (normalizedName.includes('nubank') || normalizedName === 'nu') return isDark ? '#c084fc' : '#820ad1';
+  if (normalizedName.includes('sicredi')) return isDark ? '#4ade80' : '#16a34a';
+  if (normalizedName.includes('neon')) return isDark ? '#22d3ee' : '#0284c7';
+  if (normalizedName.includes('inter')) return isDark ? '#fb923c' : '#ea580c';
+  if (normalizedName.includes('itau')) return isDark ? '#fbbf24' : '#d97706';
+  if (normalizedName.includes('santander') || normalizedName.includes('bradesco')) return isDark ? '#fb7185' : '#e11d48';
+  if (normalizedName.includes('c6') || normalizedName.includes('xp')) return isDark ? '#e2e8f0' : '#334155';
 
   const theme = typeof resolveCardTheme === 'function' ? resolveCardTheme(card) : null;
   if (!theme || !theme.dotColor) return fallbackPalette[idx % fallbackPalette.length];
 
-  const dot = String(theme.dotColor).toLowerCase();
-  // Cartões muito escuros (Mercado Pago, C6, XP, etc.) ganham cor de alto contraste no modo escuro
-  if (isDark && ['#111827', '#18181b', '#1e293b', '#0f172a', '#24272c', '#334155', '#475569'].includes(dot)) {
-    return '#cbd5e1';
+  const lum = getHexLuminance(theme.dotColor);
+  if (isDark && lum < 115) {
+    return fallbackPalette[idx % fallbackPalette.length];
   }
-  if (!isDark && ['#facc15', '#eab308'].includes(dot)) {
+  if (!isDark && lum > 205) {
     return '#ca8a04';
   }
   return theme.dotColor;
@@ -404,7 +455,7 @@ function renderMesCharts(appState) {
         responsive: true,
         maintainAspectRatio: false,
         layout: {
-          padding: { top: 22, right: 10, left: 4, bottom: 0 }
+          padding: { top: 26, right: 16, left: 6, bottom: 0 }
         },
         interaction: { mode: 'index', intersect: false },
         plugins: {
@@ -431,6 +482,7 @@ function renderMesCharts(appState) {
         scales: {
           y: {
             beginAtZero: true,
+            grace: '18%',
             grid: { color: gridColor },
             ticks: {
               color: tickColor,
@@ -497,7 +549,7 @@ function renderMesCharts(appState) {
         responsive: true,
         maintainAspectRatio: false,
         layout: {
-          padding: { top: 22, right: 10, left: 4, bottom: 0 }
+          padding: { top: 26, right: 16, left: 6, bottom: 0 }
         },
         interaction: { mode: 'index', intersect: false },
         plugins: {
@@ -524,6 +576,7 @@ function renderMesCharts(appState) {
         scales: {
           y: {
             beginAtZero: true,
+            grace: '18%',
             grid: { color: gridColor },
             ticks: {
               color: tickColor,
