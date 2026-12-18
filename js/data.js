@@ -7,7 +7,7 @@ const LEGACY_STORAGE_KEY = 'conselheiro_micael_adria_v1';
 const IDB_NAME = 'conselheiro_casal_db';
 const IDB_STORE = 'state_store';
 const IDB_KEY = 'main_state';
-const VALID_TABS = ['saldo', 'despesas', 'mes', 'meta', 'compras', 'negociacoes'];
+const VALID_TABS = ['saldo', 'despesas', 'mes', 'meta', 'compras', 'negociacoes', 'notificacoes'];
 
 const BANK_CARD_THEMES = [
   {
@@ -364,6 +364,8 @@ function getDefaultState() {
         paidInstallments: 4,
         interestRate: 2.9,
         hasIof: true,
+        dueDay: 10,
+        nextDueDate: '2027-01-10',
         status: 'Em andamento'
       },
       {
@@ -376,6 +378,8 @@ function getDefaultState() {
         paidInstallments: 3,
         interestRate: 1.9,
         hasIof: true,
+        dueDay: 15,
+        nextDueDate: '2027-01-15',
         status: 'Em andamento'
       },
       {
@@ -388,6 +392,8 @@ function getDefaultState() {
         paidInstallments: 1,
         interestRate: 3.5,
         hasIof: true,
+        dueDay: 20,
+        nextDueDate: '2027-01-20',
         status: 'Em andamento'
       }
     ],
@@ -396,7 +402,10 @@ function getDefaultState() {
       { id: 'pur-2', name: 'Curso de Especialização', owner: 'Adria', priority: 'Alta', price: 1200, saved: 350, purchased: false, purchasedAt: null, purchaseMode: 'save' },
       { id: 'pur-3', name: 'Notebook para Trabalho', owner: 'Micael', priority: 'Média', price: 3500, saved: 300, purchased: false, purchasedAt: null, purchaseMode: 'save' },
       { id: 'pur-4', name: 'Viagem de Fim de Ano', owner: 'Casal', priority: 'Baixa', price: 3000, saved: 250, purchased: false, purchasedAt: null, purchaseMode: 'save' }
-    ]
+    ],
+    notifications: [],
+    notifActorFilter: 'all',
+    notifCategoryFilter: 'all'
   };
 }
 
@@ -424,6 +433,26 @@ function sanitizeIncomeMonths(rawArr) {
   return Array.from(new Set(valid)).sort();
 }
 
+
+function sanitizeNotifications(rawArr) {
+  if (!Array.isArray(rawArr)) return [];
+  return rawArr
+    .filter(item => item && typeof item === 'object' && item.title)
+    .slice(0, 120)
+    .map(item => ({
+      id: String(item.id || ('ntf-' + Date.now())),
+      at: String(item.at || new Date().toISOString()),
+      actor: String(item.actor || 'Casal'),
+      actorEmail: String(item.actorEmail || ''),
+      category: String(item.category || 'sistema'),
+      action: String(item.action || 'update'),
+      title: String(item.title || ''),
+      details: String(item.details || ''),
+      owner: String(item.owner || 'Casal'),
+      read: Boolean(item.read)
+    }));
+}
+
 function normalizeState(parsed) {
   const def = getDefaultState();
   if (!parsed || typeof parsed !== 'object') return def;
@@ -443,7 +472,22 @@ function normalizeState(parsed) {
         months: sanitizeIncomeMonths(i && i.months)
       }))
     : def.incomes;
-  const negotiations = Array.isArray(parsed.negotiations) ? parsed.negotiations : def.negotiations;
+  const negotiations = Array.isArray(parsed.negotiations)
+    ? parsed.negotiations.map(n => {
+        const rawDue = (n && /^\d{4}-\d{2}-\d{2}$/.test(String(n.nextDueDate || '').trim()))
+          ? String(n.nextDueDate).trim()
+          : '';
+        const derivedDay = rawDue ? parseInt(rawDue.split('-')[2], 10) : 0;
+        const dueDay = Math.min(31, Math.max(0, parseInt(n && n.dueDay, 10) || derivedDay || 0));
+        return {
+          dueDay: 0,
+          nextDueDate: '',
+          ...n,
+          dueDay,
+          nextDueDate: rawDue
+        };
+      })
+    : def.negotiations;
   const futurePurchases = Array.isArray(parsed.futurePurchases)
     ? parsed.futurePurchases.map(p => ({
         purchased: false,
@@ -515,6 +559,9 @@ function normalizeState(parsed) {
     expenses,
     negotiations,
     futurePurchases,
+    notifications: sanitizeNotifications(parsed.notifications),
+    notifActorFilter: typeof parsed.notifActorFilter === 'string' ? parsed.notifActorFilter : 'all',
+    notifCategoryFilter: typeof parsed.notifCategoryFilter === 'string' ? parsed.notifCategoryFilter : 'all',
     settings: {
       ...def.settings,
       ...(parsed.settings || {}),
