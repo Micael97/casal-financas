@@ -14,7 +14,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-13" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-14" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -135,6 +135,11 @@
           <i data-lucide="handshake" class="w-4 h-4"></i>
           <span>Negociações</span>
           <span id="badgeSerasaCount" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 dark:bg-rose-500/25 text-rose-700 dark:text-rose-300">3</span>
+        </button>
+        <button type="button" data-tab="notificacoes" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span>Notificações</span>
+          <span id="badgeNotifCount" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300">0</span>
         </button>
       </nav>
     </div>
@@ -641,6 +646,83 @@
       </div>
     </section>
 
+
+    <!-- ABA 7: NOTIFICAÇÕES (HISTÓRICO DE ALTERAÇÕES + PARCELAS) -->
+    <section id="tab-notificacoes" class="tab-panel hidden space-y-6 fade-in">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+            <i data-lucide="bell" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+            <span>Notificações &amp; Histórico</span>
+            <span class="active-profile-text text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">Casal</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Acompanhe tudo o que foi alterado, quem mexeu no painel e o resumo completo das parcelas e vencimentos.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+            <span>Editando como: <strong id="notifCurrentActorBadge" class="text-slate-900 dark:text-slate-100">Casal</strong></span>
+          </span>
+          <button id="btnMarkNotifsRead" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 text-xs font-semibold transition cursor-pointer">
+            Marcar lidas
+          </button>
+          <button id="btnClearNotifs" type="button" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+            Limpar histórico
+          </button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="notifKpiGrid"></div>
+
+      <!-- Bloco 1: Informações das Parcelas & Vencimentos -->
+      <div class="card-surface p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-500 dark:text-amber-400"></i>
+              Informações das Parcelas &amp; Vencimentos
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Todas as parcelas ativas de Negociações Serasa e Despesas Parceladas com datas e progresso</p>
+          </div>
+        </div>
+        <div id="notifInstallmentsList" class="space-y-3"></div>
+      </div>
+
+      <!-- Bloco 2: Histórico de Alterações (Quem mexeu e o que mudou) -->
+      <div class="card-surface p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <i data-lucide="history" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+              Histórico de Alterações (Quem Mexeu)
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Registro automático com data, hora e quem fez cada alteração (sincronizado na nuvem)</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <select id="notifActorFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">Quem mexeu: Todos</option>
+              <option value="Micael">Micael</option>
+              <option value="Adria">Adria</option>
+              <option value="Casal">Casal</option>
+            </select>
+            <select id="notifCategoryFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">Todas as áreas</option>
+              <option value="despesa">Despesas</option>
+              <option value="negociacao">Negociações Serasa</option>
+              <option value="compra">Compras Futuras</option>
+              <option value="receita">Receitas</option>
+              <option value="cartao">Cartões</option>
+              <option value="meta">Meta Conta Conjunta</option>
+            </select>
+          </div>
+        </div>
+        <div id="notifActivityList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Modal -->
@@ -682,11 +764,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-13"></script>
-  <script src="js/data.js?v=2027-13"></script>
-  <script src="js/charts.js?v=2027-13"></script>
-  <script src="js/ui.js?v=2027-13"></script>
-  <script src="js/app.js?v=2027-13"></script>
-  <script src="js/firebase.js?v=2027-13"></script>
+  <script src="js/finance.js?v=2027-14"></script>
+  <script src="js/data.js?v=2027-14"></script>
+  <script src="js/charts.js?v=2027-14"></script>
+  <script src="js/ui.js?v=2027-14"></script>
+  <script src="js/app.js?v=2027-14"></script>
+  <script src="js/firebase.js?v=2027-14"></script>
 </body>
 </html>
