@@ -28,6 +28,47 @@ function safeRun(label, fn) {
   }
 }
 
+
+function getCurrentActor() {
+  try {
+    const authUser = (typeof fbUser !== 'undefined' && fbUser)
+      || (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length && firebase.auth && firebase.auth().currentUser)
+      || null;
+    if (authUser) {
+      const rawName = String(authUser.displayName || '').trim();
+      const rawEmail = String(authUser.email || '').trim();
+      const probe = (rawName + ' ' + rawEmail).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (probe.includes('adria')) return { name: 'Adria', email: rawEmail };
+      if (probe.includes('micael')) return { name: 'Micael', email: rawEmail };
+      return { name: rawName || rawEmail || state.activeProfile || 'Casal', email: rawEmail };
+    }
+  } catch (e) {
+    // Ignora se Firebase não estiver ativo
+  }
+  return { name: state?.activeProfile || 'Casal', email: '' };
+}
+
+function logActivity({ category = 'sistema', action = 'update', title = '', details = '', owner = '' }) {
+  if (!title) return;
+  const actor = getCurrentActor();
+  if (!Array.isArray(state.notifications)) state.notifications = [];
+  state.notifications.unshift({
+    id: 'ntf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    at: new Date().toISOString(),
+    actor: actor.name,
+    actorEmail: actor.email,
+    category,
+    action,
+    title,
+    details,
+    owner: owner || state.activeProfile || 'Casal',
+    read: state.activeTab === 'notificacoes'
+  });
+  if (state.notifications.length > 120) {
+    state.notifications = state.notifications.slice(0, 120);
+  }
+}
+
 function renderAll() {
   safeRun('updateHeaderAndTabs', () => updateHeaderAndTabs(state));
   safeRun('renderSaldoTab', () => renderSaldoTab(state));
@@ -36,6 +77,7 @@ function renderAll() {
   safeRun('renderMetaTab', () => renderMetaTab(state));
   safeRun('renderComprasTab', () => renderComprasTab(state));
   safeRun('renderNegociacoesTab', () => renderNegociacoesTab(state));
+  safeRun('renderNotificacoesTab', () => renderNotificacoesTab(state));
   safeRun('renderSimulator', () => renderSimulator());
   safeRun('lucide', () => { if (window.lucide) lucide.createIcons(); });
 }
@@ -127,6 +169,13 @@ function openIncomeModal(existing = null) {
       const msg = usedFallback
         ? `Nenhum mês marcado — receita aplicada em ${activeLabel}.`
         : (existing ? 'Receita atualizada e salva!' : 'Receita adicionada e salva!');
+      logActivity({
+        category: 'receita',
+        action: existing ? 'update' : 'create',
+        title: `${existing ? 'Editou' : 'Adicionou'} receita: ${item.name}`,
+        details: `${formatBRL(item.amount)} (${item.category} • ${item.owner})`,
+        owner: item.owner
+      });
       commitAndRender(msg);
     }
   );
@@ -214,6 +263,13 @@ function openCardModal(existing = null) {
       } else {
         state.cards.push(item);
       }
+      logActivity({
+        category: 'cartao',
+        action: existing ? 'update' : 'create',
+        title: `${existing ? 'Editou' : 'Adicionou'} cartão: ${item.name}`,
+        details: `Limite ${formatBRL(item.bankLimit)} • Fecha dia ${item.closingDay} (${item.owner})`,
+        owner: item.owner
+      });
       commitAndRender(existing ? 'Cartão atualizado e salvo!' : 'Cartão adicionado e salvo!');
     }
   );
@@ -465,6 +521,13 @@ function openExpenseModal(existing = null) {
       } else {
         state.expenses.push(item);
       }
+      logActivity({
+        category: 'despesa',
+        action: existing ? 'update' : 'create',
+        title: `${existing ? 'Editou' : 'Adicionou'} despesa: ${item.name}`,
+        details: `${formatBRL(currentVal)} (${item.category} • ${item.paymentMethod}${item.isDebt ? ` • ${item.remainingMonths}x` : ''})`,
+        owner: item.owner
+      });
       commitAndRender(existing ? 'Despesa atualizada e salva!' : 'Despesa adicionada e salva!');
     }
   );
@@ -563,6 +626,13 @@ function openDeleteExpenseModal(expense) {
       });
     }
     closeModal();
+    logActivity({
+      category: 'despesa',
+      action: 'delete',
+      title: `Removeu despesa (${activeLabel}): ${expense.name}`,
+      details: `Excluída apenas do mês ${activeLabel}.`,
+      owner: expense.owner
+    });
     commitAndRender(`"${expense.name}" removida somente de ${activeLabel}.`);
   });
 
@@ -587,6 +657,13 @@ function openDeleteExpenseModal(expense) {
       });
     }
     closeModal();
+    logActivity({
+      category: 'despesa',
+      action: 'delete',
+      title: `Removeu despesa (${activeLabel}+): ${expense.name}`,
+      details: `Excluída de ${activeLabel} até Dez/27.`,
+      owner: expense.owner
+    });
     commitAndRender(`"${expense.name}" removida de ${activeLabel} até Dez/27.`);
   });
 
@@ -594,6 +671,13 @@ function openDeleteExpenseModal(expense) {
   document.getElementById('btnDelExpAll')?.addEventListener('click', () => {
     state.expenses = state.expenses.filter(x => x.id !== expense.id);
     closeModal();
+    logActivity({
+      category: 'despesa',
+      action: 'delete',
+      title: `Excluiu despesa: ${expense.name}`,
+      details: 'Removida definitivamente de todos os meses.',
+      owner: expense.owner
+    });
     commitAndRender(`"${expense.name}" removida de todos os meses.`);
   });
 }
@@ -638,6 +722,13 @@ function openQuickMonthInvoiceModal(expense) {
         let endMonth = e.endMonth || '';
         if (!e.isDebt && endMonth && mk > endMonth) endMonth = mk;
         return { ...e, monthlyAmounts, excludedMonths, endMonth };
+      });
+      logActivity({
+        category: 'despesa',
+        action: 'update',
+        title: `Ajustou fatura (${formatMonthLabel(mk, false)}): ${expense.name}`,
+        details: `Novo valor em ${formatMonthLabel(mk, false)}: ${formatBRL(val)}.`,
+        owner: expense.owner
       });
       commitAndRender(`Fatura de ${formatMonthLabel(mk, false)} salva (${formatBRL(val)})!`);
     }
@@ -724,6 +815,13 @@ function openPurchaseModal(existing = null) {
       } else {
         state.futurePurchases.push(item);
       }
+      logActivity({
+        category: 'compra',
+        action: existing ? 'update' : 'create',
+        title: `${existing ? 'Editou' : 'Adicionou'} compra futura: ${item.name}`,
+        details: `Valor ${formatBRL(item.price)} • Guardado ${formatBRL(item.saved)} (${item.owner})`,
+        owner: item.owner
+      });
       commitAndRender(existing ? 'Compra futura atualizada!' : 'Compra futura adicionada!');
     }
   );
@@ -936,6 +1034,17 @@ function openBuyPurchaseCardModal(purchase) {
         : downPayment > 0
           ? `"${purchase.name}" lançada 100% no Pix (${formatBRL(downPayment)}) nas Despesas!`
           : `"${purchase.name}" lançada no ${cardLabel} (${installments}x de ${formatBRL(installmentVal)}) nas Despesas!`;
+      logActivity({
+        category: 'compra',
+        action: 'payment',
+        title: `Comprou no cartão: ${purchase.name}`,
+        details: downPayment > 0 && cardBase > 0
+          ? `Entrada Pix ${formatBRL(downPayment)} + ${cardLabel} (${installments}x de ${formatBRL(installmentVal)}, início ${formatMonthLabel(startMonth, false)})`
+          : downPayment > 0
+            ? `Entrada 100% Pix (${formatBRL(downPayment)}) em ${formatMonthLabel(startMonth, false)}`
+            : `${cardLabel} • ${installments}x de ${formatBRL(installmentVal)} (início ${formatMonthLabel(startMonth, false)})`,
+        owner
+      });
       commitAndRender(toastMsg);
     }
   );
@@ -1093,6 +1202,11 @@ function openNegotiationModal(existing = null) {
           <input name="paidInstallments" type="number" min="0" max="60" value="${existing?.paidInstallments ?? 0}" class="${INPUT_CLS}" />
         </div>
       </div>
+      <div>
+        <label class="${LABEL_CLS}">Data de Vencimento da Próxima Parcela</label>
+        <input name="nextDueDate" type="date" value="${escapeHtml(existing?.nextDueDate || `${clampMonthKey(state.activeMonth || getDefaultMonthKey())}-10`)}" class="${INPUT_CLS}" />
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ao clicar em <strong>Pagar 1 Parcela</strong>, o vencimento avança automaticamente para o mês seguinte no mesmo dia.</p>
+      </div>
       <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
         <input name="hasIof" type="checkbox" ${existing ? (existing.hasIof ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-emerald-500 rounded" />
         <span>Incide IOF (0,38% fixo + 0,0082% ao dia até 365 dias)</span>
@@ -1101,6 +1215,9 @@ function openNegotiationModal(existing = null) {
     fd => {
       const totalInst = Math.max(1, parseInt(fd.get('totalInstallments'), 10) || 1);
       const paidInst = Math.min(totalInst, Math.max(0, parseInt(fd.get('paidInstallments'), 10) || 0));
+      const rawDueDate = String(fd.get('nextDueDate') || '').trim();
+      const nextDueDate = isValidIsoDate(rawDueDate) ? rawDueDate : '';
+      const dueDay = nextDueDate ? parseInt(nextDueDate.split('-')[2], 10) : 0;
       const item = {
         id: existing ? existing.id : 'neg-' + Date.now(),
         creditor: String(fd.get('creditor')).trim(),
@@ -1111,6 +1228,8 @@ function openNegotiationModal(existing = null) {
         paidInstallments: paidInst,
         interestRate: Math.max(0, parseMoney(fd.get('interestRate'))),
         hasIof: fd.get('hasIof') === 'on',
+        dueDay,
+        nextDueDate,
         status: paidInst >= totalInst ? 'Quitada' : 'Em andamento'
       };
       if (existing) {
@@ -1118,6 +1237,13 @@ function openNegotiationModal(existing = null) {
       } else {
         state.negotiations.push(item);
       }
+      logActivity({
+        category: 'negociacao',
+        action: existing ? 'update' : 'create',
+        title: `${existing ? 'Editou' : 'Cadastrou'} negociação: ${item.creditor}`,
+        details: `${formatBRL(item.negotiatedAmount)} em ${item.totalInstallments}x (${item.paidInstallments} pagas)${item.nextDueDate ? ` • Próx. venc.: ${formatIsoDateBR(item.nextDueDate)}` : ''}`,
+        owner: item.owner
+      });
       commitAndRender(existing ? 'Negociação atualizada!' : 'Negociação cadastrada!');
     }
   );
@@ -1193,6 +1319,13 @@ function openJointDepositModal(mode = 'add') {
       } else {
         delete state.settings.jointDeposits[activeKey];
       }
+      logActivity({
+        category: 'meta',
+        action: 'payment',
+        title: isEdit ? `Ajustou depósito da Conta Conjunta (${shortLabel})` : `Depositou na Conta Conjunta (${shortLabel})`,
+        details: isEdit ? `Total em ${shortLabel}: ${formatBRL(nextVal)}` : `+ ${formatBRL(val)} (total em ${shortLabel}: ${formatBRL(nextVal)})`,
+        owner: 'Casal'
+      });
       commitAndRender(
         isEdit
           ? `Depósito de ${shortLabel} atualizado para ${formatBRL(nextVal)}!`
@@ -1348,6 +1481,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.activeTab = btn.dataset.tab;
+      if (state.activeTab === 'notificacoes' && Array.isArray(state.notifications)) {
+        state.notifications = state.notifications.map(n => n.read ? n : { ...n, read: true });
+      }
       commitAndRender();
     });
   });
@@ -1482,6 +1618,34 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.lucide) lucide.createIcons();
   });
 
+  document.getElementById('notifActorFilter')?.addEventListener('change', e => {
+    state.notifActorFilter = e.target.value;
+    renderNotificacoesTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
+
+  document.getElementById('notifCategoryFilter')?.addEventListener('change', e => {
+    state.notifCategoryFilter = e.target.value;
+    renderNotificacoesTab(state);
+    if (window.lucide) lucide.createIcons();
+  });
+
+  document.getElementById('btnMarkNotifsRead')?.addEventListener('click', () => {
+    state.notifications = (state.notifications || []).map(n => ({ ...n, read: true }));
+    commitAndRender('Todas as notificações marcadas como lidas.');
+  });
+
+  document.getElementById('btnClearNotifs')?.addEventListener('click', () => {
+    openModal(
+      'Limpar Histórico de Alterações?',
+      `<p class="text-sm text-slate-600 dark:text-slate-300">Isso apaga apenas a lista de alterações registradas. Suas parcelas, despesas e negociações continuam intactas.</p>`,
+      () => {
+        state.notifications = [];
+        commitAndRender('Histórico de alterações limpo.');
+      }
+    );
+  });
+
   document.getElementById('btnAddIncome')?.addEventListener('click', () => openIncomeModal());
   document.getElementById('btnAddCard')?.addEventListener('click', () => openCardModal());
   document.getElementById('btnAddExpense')?.addEventListener('click', () => openExpenseModal());
@@ -1527,7 +1691,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const action = btn.dataset.action;
     const id = btn.dataset.id;
 
-    if (action === 'add-joint-deposit') {
+    if (action === 'go-to-tab') {
+      const targetTab = btn.dataset.tab;
+      if (VALID_TABS.includes(targetTab)) {
+        state.activeTab = targetTab;
+        commitAndRender();
+      }
+    } else if (action === 'add-joint-deposit') {
       openJointDepositModal('add');
     } else if (action === 'edit-joint-deposit') {
       openJointDepositModal('edit');
@@ -1540,14 +1710,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const item = state.incomes.find(i => i.id === id);
       if (item) openIncomeModal(item);
     } else if (action === 'delete-income') {
+      const removed = state.incomes.find(i => i.id === id);
       state.incomes = state.incomes.filter(i => i.id !== id);
+      if (removed) logActivity({ category: 'receita', action: 'delete', title: `Excluiu receita: ${removed.name}`, details: formatBRL(removed.amount), owner: removed.owner });
       commitAndRender('Receita removida.');
     } else if (action === 'edit-card') {
       const item = state.cards.find(c => c.id === id);
       if (item) openCardModal(item);
     } else if (action === 'delete-card') {
+      const removed = state.cards.find(c => c.id === id);
       state.cards = state.cards.filter(c => c.id !== id);
       state.expenses = state.expenses.map(x => x.cardId === id ? { ...x, cardId: '' } : x);
+      if (removed) logActivity({ category: 'cartao', action: 'delete', title: `Excluiu cartão: ${removed.name}`, details: `Limite ${formatBRL(removed.bankLimit)}`, owner: removed.owner });
       commitAndRender('Cartão removido.');
     } else if (action === 'edit-expense') {
       const item = state.expenses.find(x => x.id === id);
@@ -1577,26 +1751,50 @@ document.addEventListener('DOMContentLoaded', () => {
         return { ...x, paidMonths: Array.from(new Set([...paid, activeKey])) };
       });
       if (matched) {
+        logActivity({
+          category: 'despesa',
+          action: 'payment',
+          title: markedPaid ? `Marcou como paga (${activeLabel}): ${expName}` : `Desmarcou paga (${activeLabel}): ${expName}`,
+          details: `Status alterado no mês ${activeLabel}.`,
+          owner: state.activeProfile
+        });
         commitAndRender(markedPaid ? `"${expName}" marcada como paga em ${activeLabel}!` : `Marcação de pago removida em ${activeLabel}.`);
       }
     } else if (action === 'pay-expense-debt') {
+      const target = state.expenses.find(x => x.id === id);
       state.expenses = state.expenses.map(x =>
         (x.id === id && x.remainingMonths > 0) ? { ...x, remainingMonths: x.remainingMonths - 1 } : x
       );
+      if (target && target.remainingMonths > 0) {
+        logActivity({
+          category: 'despesa',
+          action: 'payment',
+          title: `Pagou 1 parcela: ${target.name}`,
+          details: `Restam ${target.remainingMonths - 1}x de ${formatBRL(target.amount)}.`,
+          owner: target.owner
+        });
+      }
       commitAndRender('Parcela registrada! Projeção atualizada.');
     } else if (action === 'edit-purchase') {
       const item = state.futurePurchases.find(x => x.id === id);
       if (item) openPurchaseModal(item);
     } else if (action === 'delete-purchase') {
+      const removed = state.futurePurchases.find(x => x.id === id);
       state.futurePurchases = state.futurePurchases.filter(x => x.id !== id);
+      if (removed) logActivity({ category: 'compra', action: 'delete', title: `Excluiu compra futura: ${removed.name}`, details: formatBRL(removed.price), owner: removed.owner });
       commitAndRender('Compra futura removida.');
     } else if (action === 'buy-purchase-card') {
       const item = state.futurePurchases.find(x => x.id === id);
       if (item) openBuyPurchaseCardModal(item);
     } else if (action === 'deposit-purchase') {
+      const target = state.futurePurchases.find(x => x.id === id);
       state.futurePurchases = state.futurePurchases.map(x =>
         x.id === id ? { ...x, saved: Math.min(x.price, x.saved + 100) } : x
       );
+      if (target) {
+        const nextSaved = Math.min(target.price, target.saved + 100);
+        logActivity({ category: 'compra', action: 'payment', title: `Guardou +R$ 100: ${target.name}`, details: `Guardado: ${formatBRL(nextSaved)} de ${formatBRL(target.price)}`, owner: target.owner });
+      }
       commitAndRender('+ R$ 100,00 guardado na meta!');
     } else if (action === 'toggle-purchase-done') {
       let markedDone = false;
@@ -1625,6 +1823,16 @@ document.addEventListener('DOMContentLoaded', () => {
           linkedDownPaymentExpenseId: ''
         };
       });
+      const purObj = state.futurePurchases.find(x => x.id === id);
+      if (purObj) {
+        logActivity({
+          category: 'compra',
+          action: markedDone ? 'payment' : 'update',
+          title: markedDone ? `Concluiu compra: ${purObj.name}` : `Desmarcou compra: ${purObj.name}`,
+          details: removedExpense ? 'Voltou para pendentes e removeu lançamento das Despesas.' : formatBRL(purObj.price),
+          owner: purObj.owner
+        });
+      }
       commitAndRender(
         markedDone
           ? 'Compra marcada como realizada! Parabéns!'
@@ -1636,21 +1844,47 @@ document.addEventListener('DOMContentLoaded', () => {
       const item = state.negotiations.find(x => x.id === id);
       if (item) openNegotiationModal(item);
     } else if (action === 'delete-negotiation') {
+      const removed = state.negotiations.find(x => x.id === id);
       state.negotiations = state.negotiations.filter(x => x.id !== id);
+      if (removed) logActivity({ category: 'negociacao', action: 'delete', title: `Excluiu negociação: ${removed.creditor}`, details: formatBRL(removed.negotiatedAmount), owner: removed.owner });
       commitAndRender('Negociação removida.');
     } else if (action === 'pay-negotiation') {
+      let paidNeg = null;
       state.negotiations = state.negotiations.map(x => {
         if (x.id === id && x.paidInstallments < x.totalInstallments) {
           const next = x.paidInstallments + 1;
-          return { ...x, paidInstallments: next, status: next >= x.totalInstallments ? 'Quitada' : 'Em andamento' };
+          const nextDue = (next < x.totalInstallments && isValidIsoDate(x.nextDueDate))
+            ? addMonthsToIsoDate(x.nextDueDate, 1, x.dueDay)
+            : x.nextDueDate;
+          paidNeg = { ...x, paidInstallments: next, nextDueDate: nextDue, status: next >= x.totalInstallments ? 'Quitada' : 'Em andamento' };
+          return paidNeg;
         }
         return x;
       });
+      if (paidNeg) {
+        logActivity({
+          category: 'negociacao',
+          action: 'payment',
+          title: `Pagou parcela (${paidNeg.paidInstallments}/${paidNeg.totalInstallments}): ${paidNeg.creditor}`,
+          details: paidNeg.status === 'Quitada' ? 'Acordo quitado!' : (paidNeg.nextDueDate ? `Próximo vencimento: ${formatIsoDateBR(paidNeg.nextDueDate)}` : 'Parcela registrada.'),
+          owner: paidNeg.owner
+        });
+      }
       commitAndRender('Parcela do Serasa registrada como paga!');
     } else if (action === 'settle-negotiation') {
+      const target = state.negotiations.find(x => x.id === id);
       state.negotiations = state.negotiations.map(x =>
         x.id === id ? { ...x, paidInstallments: x.totalInstallments, status: 'Quitada' } : x
       );
+      if (target) {
+        logActivity({
+          category: 'negociacao',
+          action: 'payment',
+          title: `Quitou acordo Serasa: ${target.creditor}`,
+          details: `Todas as ${target.totalInstallments} parcelas marcadas como pagas.`,
+          owner: target.owner
+        });
+      }
       commitAndRender('Dívida quitada! Fluxo mensal liberado.');
     }
   });
