@@ -229,6 +229,65 @@ function calcFinancing(principal, monthlyRatePct, months, hasIof) {
   };
 }
 
+
+function isValidIsoDate(str) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(str || '').trim());
+}
+
+function addMonthsToIsoDate(isoDate, monthsToAdd, preferredDay) {
+  if (!isValidIsoDate(isoDate)) return '';
+  const [yStr, mStr, dStr] = String(isoDate).split('-');
+  const y = parseInt(yStr, 10) || 2027;
+  const m = (parseInt(mStr, 10) || 1) - 1;
+  const day = Math.min(31, Math.max(1, parseInt(preferredDay, 10) || parseInt(dStr, 10) || 10));
+  const targetMonthDate = new Date(y, m + (parseInt(monthsToAdd, 10) || 0), 1);
+  const targetYear = targetMonthDate.getFullYear();
+  const targetMonth = targetMonthDate.getMonth();
+  const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(day, lastDay);
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+function formatIsoDateBR(isoDate) {
+  if (!isValidIsoDate(isoDate)) return 'Sem data';
+  const [y, m, d] = String(isoDate).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function getNegotiationDueInfo(neg) {
+  const remaining = Math.max(0, (parseInt(neg?.totalInstallments, 10) || 0) - (parseInt(neg?.paidInstallments, 10) || 0));
+  const nextDueDate = isValidIsoDate(neg?.nextDueDate) ? String(neg.nextDueDate) : '';
+  const dueDay = Math.min(31, Math.max(0, parseInt(neg?.dueDay, 10) || (nextDueDate ? parseInt(nextDueDate.split('-')[2], 10) : 0)));
+  const lastDueDate = (nextDueDate && remaining > 0)
+    ? addMonthsToIsoDate(nextDueDate, remaining - 1, dueDay)
+    : nextDueDate;
+
+  let daysUntil = null;
+  let urgency = 'none'; // 'paid' | 'overdue' | 'soon' | 'ok' | 'none'
+  if (remaining === 0) {
+    urgency = 'paid';
+  } else if (nextDueDate) {
+    const today = new Date();
+    const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const [ny, nm, nd] = nextDueDate.split('-').map(n => parseInt(n, 10));
+    const dueMid = new Date(ny, nm - 1, nd);
+    daysUntil = Math.round((dueMid - todayMid) / 86400000);
+    if (daysUntil < 0) urgency = 'overdue';
+    else if (daysUntil <= 7) urgency = 'soon';
+    else urgency = 'ok';
+  }
+
+  return {
+    nextDueDate,
+    nextDueBR: formatIsoDateBR(nextDueDate),
+    lastDueDate,
+    lastDueBR: formatIsoDateBR(lastDueDate),
+    dueDay,
+    daysUntil,
+    urgency
+  };
+}
+
 function computeNegotiationMetrics(neg) {
   const fin = calcFinancing(neg.negotiatedAmount, neg.interestRate, neg.totalInstallments, neg.hasIof);
   const remainingInstallments = Math.max(0, neg.totalInstallments - neg.paidInstallments);
@@ -246,7 +305,8 @@ function computeNegotiationMetrics(neg) {
     discountPct,
     progressPct,
     isNearPayoff,
-    isPaidOff: remainingInstallments === 0
+    isPaidOff: remainingInstallments === 0,
+    dueInfo: getNegotiationDueInfo(neg)
   };
 }
 
