@@ -1,19 +1,20 @@
 /* Service Worker — Finanças do Casal (PWA) */
-const CACHE_VERSION = 'financas-casal-v2027-17';
+const CACHE_VERSION = 'financas-casal-v2027-18';
 
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest?v=2027-17',
+  './manifest.webmanifest?v=2027-18',
   './brasao-casal.png',
-  './icon-192.png',
-  './icon-512.png',
-  './css/styles.css?v=2027-17',
-  './js/finance.js?v=2027-17',
-  './js/data.js?v=2027-17',
-  './js/charts.js?v=2027-17',
-  './js/ui.js?v=2027-17',
-  './js/app.js?v=2027-17'
+  './icon-192.png?v=2027-18',
+  './icon-512.png?v=2027-18',
+  './css/styles.css?v=2027-18',
+  './js/finance.js?v=2027-18',
+  './js/data.js?v=2027-18',
+  './js/charts.js?v=2027-18',
+  './js/ui.js?v=2027-18',
+  './js/app.js?v=2027-18',
+  './js/firebase.js?v=2027-18'
 ];
 
 self.addEventListener('install', (event) => {
@@ -52,9 +53,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.ok) {
+        if (response && response.ok && response.type === 'basic') {
           const clone = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(request, clone));
+          caches.open(CACHE_VERSION).then((cache) => cache.put(request, clone)).catch(() => {});
         }
         return response;
       })
@@ -62,9 +63,14 @@ self.addEventListener('fetch', (event) => {
         caches.match(request).then((cached) => {
           if (cached) return cached;
           if (request.mode === 'navigate') {
-            return caches.match('./index.html');
+            return caches.match('./index.html').then((fallback) =>
+              fallback || new Response('Offline — recarregue quando a conexão voltar.', {
+                status: 503,
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+              })
+            );
           }
-          return undefined;
+          return new Response('', { status: 503, statusText: 'Offline' });
         })
       )
   );

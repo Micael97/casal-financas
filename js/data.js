@@ -575,9 +575,15 @@ function normalizeState(parsed) {
 }
 
 /* --- Espelho em IndexedDB para evitar perda de dados --- */
+let cachedStateDbPromise = null;
+
 function openStateDB() {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') return reject(new Error('No IndexedDB'));
+  if (cachedStateDbPromise) return cachedStateDbPromise;
+  cachedStateDbPromise = new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      cachedStateDbPromise = null;
+      return reject(new Error('No IndexedDB'));
+    }
     const req = indexedDB.open(IDB_NAME, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -585,16 +591,25 @@ function openStateDB() {
         db.createObjectStore(IDB_STORE);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => { cachedStateDbPromise = null; };
+      resolve(db);
+    };
+    req.onerror = () => {
+      cachedStateDbPromise = null;
+      reject(req.error);
+    };
   });
+  return cachedStateDbPromise;
 }
 
-function saveStateToIndexedDB(appState) {
+function saveStateToIndexedDB(appState, preSerialized) {
   try {
+    const payload = typeof preSerialized === 'string' ? preSerialized : JSON.stringify(appState);
     openStateDB().then(db => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(JSON.stringify(appState), IDB_KEY);
+      tx.objectStore(IDB_STORE).put(payload, IDB_KEY);
     }).catch(() => {});
   } catch (e) {
     // Ignora caso IndexedDB esteja indisponível
@@ -635,17 +650,27 @@ function loadState() {
 }
 
 function saveState(appState, options = {}) {
+  let serialized = '';
   try {
-    appState.lastSavedAt = new Date().toISOString();
-    const serialized = JSON.stringify(appState);
+    if (!options.skipTimestamp) {
+      appState.lastSavedAt = new Date().toISOString();
+    }
+    serialized = JSON.stringify(appState);
     localStorage.setItem(STORAGE_KEY, serialized);
-    saveStateToIndexedDB(appState);
+    if (appState?.settings?.theme) {
+      localStorage.setItem('financas_theme', appState.settings.theme === 'dark' ? 'dark' : 'light');
+    }
+    if (!options.skipIdb) {
+      saveStateToIndexedDB(appState, serialized);
+    }
     if (!options.skipCloud && typeof window.pushStateToCloud === 'function') {
       window.pushStateToCloud(appState);
     }
     return true;
   } catch (e) {
-    saveStateToIndexedDB(appState);
+    if (!options.skipIdb) {
+      saveStateToIndexedDB(appState, serialized || undefined);
+    }
     if (!options.skipCloud && typeof window.pushStateToCloud === 'function') {
       window.pushStateToCloud(appState);
     }
@@ -669,8 +694,13 @@ function getFilteredData(appState) {
 }
 
 function computeCardUsage(card, allExpenses, monthKey) {
-  const activeKey = typeof clampMonthKey === 'function' ? clampMonthKey(monthKey || getDefaultMonthKey()) : '2027-01';
-  const nextKey = shiftMonthKey(activeKey, 1);
+  const rawKey = String(monthKey || '').trim();
+  const activeKey = /^\d{4}-\d{2}$/.test(rawKey)
+    ? rawKey
+    : (typeof getDefaultMonthKey === 'function' ? getDefaultMonthKey() : '2027-01');
+  const nextKey = typeof shiftMonthKeyRaw === 'function'
+    ? shiftMonthKeyRaw(activeKey, 1)
+    : shiftMonthKey(activeKey, 1);
 
   const linked = allExpenses.filter(e => e.paymentMethod === 'Cartão' && e.cardId === card.id);
   let monthlyCommitted = 0;

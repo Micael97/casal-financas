@@ -17,32 +17,63 @@ function formatChartValue(value, compact) {
   return `${sign}${Math.round(abs).toLocaleString('pt-BR')}`;
 }
 
+function formatAxisMoney(value, isCompact) {
+  const num = Number(value) || 0;
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (isCompact && abs >= 1000) {
+    const k = abs / 1000;
+    const formatted = Number.isInteger(k) ? String(k) : k.toFixed(1).replace('.', ',');
+    return `${sign}R$${formatted}k`;
+  }
+  return `${sign}R$ ${Math.round(abs).toLocaleString('pt-BR')}`;
+}
+
+function resizeVisibleCharts() {
+  [projectionChartInstance, breakdownChartInstance, mesMonthlyTrendChartInstance, mesCardsTrendChartInstance].forEach(inst => {
+    if (inst && inst.canvas && inst.canvas.offsetParent !== null) {
+      inst.resize();
+    }
+  });
+}
+
 const projectionValueLabelsPlugin = {
   id: 'projectionValueLabels',
   afterDatasetsDraw(chart) {
     const { ctx, chartArea, width } = chart;
-    if (!chartArea) return;
+    if (!chartArea || width < 180) return;
 
     const isDark = document.documentElement.classList.contains('dark');
     const compact = width < 560;
+    const veryNarrow = width < 400;
     const barMeta = chart.getDatasetMeta(0);
     const balMeta = chart.getDatasetMeta(1);
     const accMeta = chart.getDatasetMeta(2);
+    const placed = [];
 
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = compact ? '700 9px Inter, sans-serif' : '700 10px Inter, sans-serif';
+
+    const canPlace = (x, y, halfW) => !placed.some(p =>
+      Math.abs(p.x - x) < (halfW + p.halfW + 3) && Math.abs(p.y - y) < 12
+    );
 
     // 1. Valores de Despesas + Dívidas (barras)
     if (barMeta && !barMeta.hidden) {
       const barData = chart.data.datasets[0].data || [];
       ctx.fillStyle = isDark ? '#fda4af' : '#be123c';
       barMeta.data.forEach((bar, idx) => {
+        if (veryNarrow && idx % 2 === 1 && idx !== barMeta.data.length - 1) return;
         const val = Number(barData[idx]) || 0;
         if (val <= 0) return;
         const text = formatChartValue(val, compact);
+        const halfW = ctx.measureText(text).width / 2;
+        const x = Math.min(chartArea.right - halfW - 2, Math.max(chartArea.left + halfW + 2, bar.x));
         const y = Math.max(chartArea.top + 10, bar.y - 5);
-        ctx.fillText(text, bar.x, y);
+        if (!canPlace(x, y, halfW)) return;
+        ctx.fillText(text, x, y);
+        placed.push({ x, y, halfW });
       });
     }
 
@@ -50,20 +81,27 @@ const projectionValueLabelsPlugin = {
     if (balMeta && !balMeta.hidden) {
       const balData = chart.data.datasets[1].data || [];
       balMeta.data.forEach((pt, idx) => {
+        if (veryNarrow && idx % 2 === 1 && idx !== balMeta.data.length - 1) return;
         const val = Number(balData[idx]) || 0;
         const text = (val > 0 ? '+' : '') + formatChartValue(val, compact);
+        const halfW = ctx.measureText(text).width / 2;
+        const x = Math.min(chartArea.right - halfW - 2, Math.max(chartArea.left + halfW + 2, pt.x));
         ctx.fillStyle = val >= 0
           ? (isDark ? '#34d399' : '#047857')
           : (isDark ? '#fb7185' : '#e11d48');
 
-        // Evita sobreposição com o rótulo da barra se estiverem muito próximos
-        const barEl = barMeta && !barMeta.hidden ? barMeta.data[idx] : null;
         let y = val >= 0 ? pt.y - 10 : pt.y + 14;
-        if (barEl && Math.abs(y - (barEl.y - 5)) < 14) {
-          y = pt.y + 14;
+        if (!canPlace(x, y, halfW)) {
+          const altY = val >= 0 ? pt.y + 14 : pt.y - 10;
+          if (canPlace(x, altY, halfW)) {
+            y = altY;
+          } else {
+            return;
+          }
         }
         y = Math.min(chartArea.bottom - 4, Math.max(chartArea.top + 10, y));
-        ctx.fillText(text, pt.x, y);
+        ctx.fillText(text, x, y);
+        placed.push({ x, y, halfW });
       });
     }
 
@@ -74,13 +112,19 @@ const projectionValueLabelsPlugin = {
       const lastVal = Number(accData[lastIdx]) || 0;
       if (lastVal > 0) {
         const lastPt = accMeta.data[lastIdx];
+        const accText = `R$ ${formatChartValue(lastVal, false)}`;
+        const accHalfW = ctx.measureText(accText).width / 2;
+        const rightX = Math.min(chartArea.right, lastPt.x + 2);
+        const centerX = rightX - accHalfW;
+        let accY = Math.max(chartArea.top + 10, lastPt.y - 10);
+        if (!canPlace(centerX, accY, accHalfW)) {
+          const aboveY = Math.max(chartArea.top + 10, accY - 14);
+          const belowY = Math.min(chartArea.bottom - 4, lastPt.y + 16);
+          accY = canPlace(centerX, aboveY, accHalfW) ? aboveY : belowY;
+        }
         ctx.fillStyle = isDark ? '#2dd4bf' : '#0f766e';
         ctx.textAlign = 'right';
-        ctx.fillText(
-          `R$ ${formatChartValue(lastVal, false)}`,
-          Math.min(chartArea.right, lastPt.x + 2),
-          Math.max(chartArea.top + 10, lastPt.y - 10)
-        );
+        ctx.fillText(accText, rightX, accY);
       }
     }
 
@@ -92,6 +136,7 @@ function renderCharts(snap, projRows) {
   if (typeof Chart === 'undefined') return;
 
   const isDark = document.documentElement.classList.contains('dark');
+  const isCompactScreen = window.innerWidth < 640 && !document.documentElement.classList.contains('force-desktop-mode');
   const tickColor = isDark ? '#94a3b8' : '#64748b';
   const legendColor = isDark ? '#cbd5e1' : '#334155';
   const gridColor = isDark ? 'rgba(51, 65, 85, 0.5)' : '#f1f5f9';
@@ -101,7 +146,7 @@ function renderCharts(snap, projRows) {
   const tooltipBody = isDark ? '#e2e8f0' : '#334155';
 
   const ctxProj = document.getElementById('projectionChart');
-  if (ctxProj) {
+  if (ctxProj && ctxProj.offsetParent !== null) {
     if (projectionChartInstance) projectionChartInstance.destroy();
     projectionChartInstance = new Chart(ctxProj, {
       type: 'bar',
@@ -126,7 +171,7 @@ function renderCharts(snap, projRows) {
             borderColor: isDark ? '#34d399' : '#10b981',
             backgroundColor: isDark ? 'rgba(52, 211, 153, 0.14)' : 'rgba(16, 185, 129, 0.12)',
             borderWidth: 2.5,
-            pointRadius: 3.5,
+            pointRadius: isCompactScreen ? 2.5 : 3.5,
             pointBackgroundColor: projRows.map(r => r.balance >= 0 ? (isDark ? '#34d399' : '#10b981') : '#f43f5e'),
             tension: 0.3,
             fill: true,
@@ -139,7 +184,7 @@ function renderCharts(snap, projRows) {
             borderColor: isDark ? '#2dd4bf' : '#0f766e',
             borderDash: [5, 4],
             borderWidth: 2,
-            pointRadius: 2.5,
+            pointRadius: isCompactScreen ? 2 : 2.5,
             tension: 0.3,
             fill: false,
             order: 2
@@ -149,8 +194,9 @@ function renderCharts(snap, projRows) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: { duration: 220 },
         layout: {
-          padding: { top: 24, right: 8, left: 4, bottom: 0 }
+          padding: { top: 24, right: 8, left: 2, bottom: 0 }
         },
         interaction: { mode: 'index', intersect: false },
         plugins: {
@@ -160,7 +206,8 @@ function renderCharts(snap, projRows) {
               color: legendColor,
               usePointStyle: true,
               boxWidth: 8,
-              font: { family: 'Inter', size: 11 }
+              padding: isCompactScreen ? 10 : 14,
+              font: { family: 'Inter', size: isCompactScreen ? 10 : 11 }
             }
           },
           tooltip: {
@@ -179,15 +226,18 @@ function renderCharts(snap, projRows) {
             grid: { color: gridColor },
             ticks: {
               color: tickColor,
-              font: { family: 'Inter', size: 11 },
-              callback: v => 'R$ ' + Number(v).toLocaleString('pt-BR')
+              maxTicksLimit: isCompactScreen ? 5 : 7,
+              font: { family: 'Inter', size: isCompactScreen ? 10 : 11 },
+              callback: v => formatAxisMoney(v, isCompactScreen)
             }
           },
           x: {
             grid: { display: false },
             ticks: {
               color: tickColor,
-              font: { family: 'Inter', size: 11 }
+              maxRotation: isCompactScreen ? 45 : 0,
+              autoSkip: isCompactScreen,
+              font: { family: 'Inter', size: isCompactScreen ? 10 : 11 }
             }
           }
         }
@@ -196,7 +246,7 @@ function renderCharts(snap, projRows) {
   }
 
   const ctxBreak = document.getElementById('breakdownChart');
-  if (ctxBreak) {
+  if (ctxBreak && ctxBreak.offsetParent !== null) {
     if (breakdownChartInstance) breakdownChartInstance.destroy();
     const items = [
       { label: 'Fixas', value: snap.fixedTotal, color: isDark ? '#60a5fa' : '#3b82f6' },
@@ -220,6 +270,7 @@ function renderCharts(snap, projRows) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: { duration: 220 },
         cutout: '66%',
         plugins: {
           legend: { display: false },
@@ -245,7 +296,7 @@ function renderCharts(snap, projRows) {
             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${i.color}"></span>
             <span class="text-slate-600 dark:text-slate-300 truncate">${i.label}</span>
           </span>
-          <strong class="text-slate-800 dark:text-slate-100">${total > 0 ? Math.round((i.value / total) * 100) : 0}%</strong>
+          <strong class="text-slate-800 dark:text-slate-100 tabular-nums">${total > 0 ? Math.round((i.value / total) * 100) : 0}%</strong>
         </div>
       `).join('');
     }
@@ -372,7 +423,14 @@ function resolveCardLineColor(card, idx, isDark) {
 function renderMesCharts(appState) {
   if (typeof Chart === 'undefined') return;
 
+  const ctxMonthly = document.getElementById('mesMonthlyTrendChart');
+  const ctxCards = document.getElementById('mesCardsTrendChart');
+  const showMonthly = Boolean(ctxMonthly && ctxMonthly.offsetParent !== null);
+  const showCards = Boolean(ctxCards && ctxCards.offsetParent !== null);
+  if (!showMonthly && !showCards) return;
+
   const isDark = document.documentElement.classList.contains('dark');
+  const isCompactScreen = window.innerWidth < 640 && !document.documentElement.classList.contains('force-desktop-mode');
   const tickColor = isDark ? '#94a3b8' : '#64748b';
   const legendColor = isDark ? '#cbd5e1' : '#334155';
   const gridColor = isDark ? 'rgba(51, 65, 85, 0.5)' : '#f1f5f9';
@@ -389,20 +447,78 @@ function renderMesCharts(appState) {
   const monthlyOutflows = [];
   const monthlyIncomes = [];
   const monthlyCardsTotals = [];
+  const perCardSeries = cards.map(() => []);
 
   monthKeys.forEach(mk => {
     const snap = computeSnapshot(appState, mk);
     monthlyOutflows.push(Number(snap.totalOutflow.toFixed(2)));
     monthlyIncomes.push(Number(snap.totalIncome.toFixed(2)));
-    const cardsSum = cards.reduce((sum, c) => sum + computeCardUsage(c, appState.expenses, mk).monthlyCommitted, 0);
+    let cardsSum = 0;
+    cards.forEach((c, idx) => {
+      const committed = Number(computeCardUsage(c, appState.expenses, mk).monthlyCommitted.toFixed(2));
+      perCardSeries[idx].push(committed);
+      cardsSum += committed;
+    });
     monthlyCardsTotals.push(Number(cardsSum.toFixed(2)));
   });
 
-  const pointRadii = monthKeys.map(mk => (mk === activeKey ? 5.5 : 3));
+  const pointRadii = monthKeys.map(mk => (mk === activeKey ? (isCompactScreen ? 4.5 : 5.5) : (isCompactScreen ? 2.2 : 3)));
+  const sharedOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 220 },
+    layout: {
+      padding: { top: 24, right: 12, left: 2, bottom: 0 }
+    },
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: {
+          color: legendColor,
+          usePointStyle: true,
+          boxWidth: 8,
+          padding: isCompactScreen ? 10 : 14,
+          font: { family: 'Inter', size: isCompactScreen ? 10 : 11 }
+        }
+      },
+      tooltip: {
+        backgroundColor: tooltipBg,
+        borderColor: tooltipBorder,
+        borderWidth: 1,
+        titleColor: tooltipTitle,
+        bodyColor: tooltipBody,
+        callbacks: {
+          label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grace: '18%',
+        grid: { color: gridColor },
+        ticks: {
+          color: tickColor,
+          maxTicksLimit: isCompactScreen ? 5 : 7,
+          font: { family: 'Inter', size: isCompactScreen ? 10 : 11 },
+          callback: v => formatAxisMoney(v, isCompactScreen)
+        }
+      },
+      x: {
+        grid: { display: false },
+        ticks: {
+          color: tickColor,
+          maxRotation: isCompactScreen ? 45 : 0,
+          autoSkip: isCompactScreen,
+          font: { family: 'Inter', size: isCompactScreen ? 10 : 11 }
+        }
+      }
+    }
+  };
 
   // 1. Gráfico de Linha: Evolução Mensal (Saídas, Faturas e Receitas)
-  const ctxMonthly = document.getElementById('mesMonthlyTrendChart');
-  if (ctxMonthly) {
+  if (showMonthly) {
     if (mesMonthlyTrendChartInstance) mesMonthlyTrendChartInstance.destroy();
     mesMonthlyTrendChartInstance = new Chart(ctxMonthly, {
       type: 'line',
@@ -451,71 +567,20 @@ function renderMesCharts(appState) {
           }
         ]
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: {
-          padding: { top: 26, right: 16, left: 6, bottom: 0 }
-        },
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              color: legendColor,
-              usePointStyle: true,
-              boxWidth: 8,
-              font: { family: 'Inter', size: 11 }
-            }
-          },
-          tooltip: {
-            backgroundColor: tooltipBg,
-            borderColor: tooltipBorder,
-            borderWidth: 1,
-            titleColor: tooltipTitle,
-            bodyColor: tooltipBody,
-            callbacks: {
-              label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`
-            }
-          }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            grace: '18%',
-            grid: { color: gridColor },
-            ticks: {
-              color: tickColor,
-              font: { family: 'Inter', size: 11 },
-              callback: v => 'R$ ' + Number(v).toLocaleString('pt-BR')
-            }
-          },
-          x: {
-            grid: { display: false },
-            ticks: {
-              color: tickColor,
-              font: { family: 'Inter', size: 11 }
-            }
-          }
-        }
-      }
+      options: sharedOptions
     });
   }
 
   // 2. Gráfico de Linha: Faturas por Cartão (Mês a Mês)
-  const ctxCards = document.getElementById('mesCardsTrendChart');
-  if (ctxCards) {
+  if (showCards) {
     if (mesCardsTrendChartInstance) mesCardsTrendChartInstance.destroy();
 
     const cardDatasets = cards.length > 0
       ? cards.map((card, idx) => {
           const lineColor = resolveCardLineColor(card, idx, isDark);
-          const data = monthKeys.map(mk =>
-            Number(computeCardUsage(card, appState.expenses, mk).monthlyCommitted.toFixed(2))
-          );
           return {
             label: card.name,
-            data,
+            data: perCardSeries[idx],
             borderColor: lineColor,
             backgroundColor: lineColor,
             valueLabelColor: lineColor,
@@ -545,54 +610,7 @@ function renderMesCharts(appState) {
         labels,
         datasets: cardDatasets
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: {
-          padding: { top: 26, right: 16, left: 6, bottom: 0 }
-        },
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              color: legendColor,
-              usePointStyle: true,
-              boxWidth: 8,
-              font: { family: 'Inter', size: 11 }
-            }
-          },
-          tooltip: {
-            backgroundColor: tooltipBg,
-            borderColor: tooltipBorder,
-            borderWidth: 1,
-            titleColor: tooltipTitle,
-            bodyColor: tooltipBody,
-            callbacks: {
-              label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}`
-            }
-          }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            grace: '18%',
-            grid: { color: gridColor },
-            ticks: {
-              color: tickColor,
-              font: { family: 'Inter', size: 11 },
-              callback: v => 'R$ ' + Number(v).toLocaleString('pt-BR')
-            }
-          },
-          x: {
-            grid: { display: false },
-            ticks: {
-              color: tickColor,
-              font: { family: 'Inter', size: 11 }
-            }
-          }
-        }
-      }
+      options: sharedOptions
     });
   }
 }

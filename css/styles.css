@@ -2,10 +2,19 @@
    Conselheiro Financeiro do Casal — Micael & Adria (Modo Claro & Escuro)
    ========================================================================== */
 
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: #f8fafc;
   color: #0f172a;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -14,35 +23,68 @@ html.dark body {
   color: #f1f5f9;
 }
 
-.tab-btn {
-  transition: all 0.2s ease;
+button,
+a,
+select,
+input,
+[role="button"] {
+  touch-action: manipulation;
 }
 
-.tab-btn.active {
-  background-color: #0f172a;
-  color: #ffffff;
+/* Evita zoom automático no iOS Safari em inputs de modais */
+@media (max-width: 639px) {
+  html:not(.force-desktop-mode) input[type="text"],
+  html:not(.force-desktop-mode) input[type="number"],
+  html:not(.force-desktop-mode) input[type="date"],
+  html:not(.force-desktop-mode) select {
+    font-size: 16px;
+  }
+}
+
+/* Em PCs reais (tela larga com mouse), oculta o botão "Modo PC" a menos que esteja forçado */
+@media (min-width: 1024px) and (pointer: fine) {
+  html:not(.force-desktop-mode) #btnViewMode {
+    display: none;
+  }
+}
+
+.tab-btn {
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.tab-btn:active {
+  transform: scale(0.98);
+}
+
+.tab-btn.active,
+.tab-btn.active:hover {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
 }
 
-html.dark .tab-btn.active {
-  background-color: #10b981;
-  color: #022c22;
+html.dark .tab-btn.active,
+html.dark .tab-btn.active:hover {
+  background-color: #10b981 !important;
+  color: #022c22 !important;
   box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
 }
 
 .profile-pill {
-  transition: all 0.2s ease;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.profile-pill.active {
-  background-color: #10b981;
-  color: #ffffff;
+.profile-pill.active,
+.profile-pill.active:hover {
+  background-color: #10b981 !important;
+  color: #ffffff !important;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.28);
 }
 
-html.dark .profile-pill.active {
-  background-color: #10b981;
-  color: #022c22;
+html.dark .profile-pill.active,
+html.dark .profile-pill.active:hover {
+  background-color: #10b981 !important;
+  color: #022c22 !important;
 }
 
 .card-surface {
@@ -50,7 +92,7 @@ html.dark .profile-pill.active {
   border: 1px solid #e2e8f0;
   border-radius: 1rem;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 html.dark .card-surface {
@@ -59,8 +101,46 @@ html.dark .card-surface {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
+/* Barra horizontal suave sem scrollbar visual (abas e meses no celular) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tabelas responsivas com 1ª coluna fixa no scroll horizontal mobile */
+.table-scroll-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-sticky-col th:first-child,
+.table-sticky-col td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background-color: #ffffff;
+}
+
+.table-sticky-col tbody tr:hover td:first-child {
+  background-color: #f8fafc;
+}
+
+html.dark .table-sticky-col th:first-child,
+html.dark .table-sticky-col td:first-child {
+  background-color: #111827;
+}
+
+html.dark .table-sticky-col tbody tr:hover td:first-child {
+  background-color: #1a2234;
+}
+
 .fade-in {
-  animation: fadeIn 0.22s ease-out;
+  animation: fadeIn 0.18s ease-out;
 }
 
 @keyframes fadeIn {
@@ -71,6 +151,20 @@ html.dark .card-surface {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .fade-in {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -105,9 +199,11 @@ html.dark ::-webkit-scrollbar-thumb {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.bank-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.36);
+@media (hover: hover) {
+  .bank-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.36);
+  }
 }
 
 .bank-card::before {

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta id="viewportMeta" name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="viewportMeta" name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <script>
     (function () {
       try {
@@ -11,19 +11,30 @@
           if (vp) vp.setAttribute('content', 'width=1280, user-scalable=yes');
           document.documentElement.classList.add('force-desktop-mode');
         }
+        var savedTheme = localStorage.getItem('financas_theme');
+        if (!savedTheme) {
+          var rawState = localStorage.getItem('conselheiro_micael_adria_v2') || localStorage.getItem('conselheiro_micael_adria_v1');
+          if (rawState) {
+            var parsed = JSON.parse(rawState);
+            if (parsed && parsed.settings && parsed.settings.theme === 'dark') savedTheme = 'dark';
+          }
+        }
+        if (savedTheme === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
       } catch (e) {}
     })();
   </script>
   <title>Finanças do Casal — Micael &amp; Adria</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2027-17" />
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2027-17" />
-  <link rel="manifest" href="manifest.webmanifest?v=2027-17" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2027-18" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2027-18" />
+  <link rel="manifest" href="manifest.webmanifest?v=2027-18" />
   <meta name="theme-color" content="#059669" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Finanças" />
-  <link rel="apple-touch-icon" href="icon-512.png?v=2027-17" />
+  <link rel="apple-touch-icon" href="icon-512.png?v=2027-18" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -33,147 +44,143 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-17" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-18" />
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Cabeçalho -->
-  <header class="bg-white/95 dark:bg-[#0d1321]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <!-- Marca -->
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <button id="btnBrandCrest" type="button" title="Ver brasão ampliado" class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shrink-0 p-1 hover:scale-105 active:scale-95 transition cursor-pointer overflow-hidden">
-              <img src="brasao-casal.png" alt="Brasão Lima &amp; Sousa" class="w-full h-full object-contain drop-shadow-xs" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');" />
-              <i data-lucide="shield-check" class="w-5 h-5 hidden"></i>
-            </button>
-            <div>
-              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
-                Finanças do Casal
-              </h1>
-              <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium leading-snug mt-0.5 space-y-0.5">
-                <div>&bull; Micael &amp; Adria</div>
-                <div>&bull; Foco: Zero Dívidas</div>
-                <div>&bull; Objetivo: R$ 250 - mês Conta Conjunta</div>
-              </div>
-            </div>
-          </div>
-
-          <button id="btnResetDemoMobile" type="button" title="Formatar (zerar todas as informações)" class="lg:hidden p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800">
-            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+  <!-- Cabeçalho Superior (Marca + Controles, compacto no celular e alinhado no PC) -->
+  <header class="bg-white/95 dark:bg-[#0d1321]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3 space-y-2.5">
+      <!-- Linha 1: Marca + Ações Utilitárias -->
+      <div class="flex items-center justify-between gap-2 sm:gap-4">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <button id="btnBrandCrest" type="button" title="Ver brasão ampliado" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shrink-0 p-1 hover:scale-105 active:scale-95 transition cursor-pointer overflow-hidden">
+            <img src="brasao-casal.png" alt="Brasão Lima &amp; Sousa" class="w-full h-full object-contain drop-shadow-sm" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');" />
+            <i data-lucide="shield-check" class="w-5 h-5 hidden"></i>
           </button>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-tight truncate">
+              Finanças do Casal
+            </h1>
+            <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium leading-snug truncate mt-0.5">
+              Micael &amp; Adria &bull; Zero Dívidas &bull; Meta <span class="investment-goal-text font-semibold text-emerald-700 dark:text-emerald-400">R$ 250,00</span>/mês
+            </p>
+          </div>
         </div>
 
-        <!-- Filtro de Perfil + Filtro de Mês + Tema + Backup -->
-        <div class="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
-          <!-- Filtro de Perfil (com foto circular clicável para expandir/alterar) -->
-          <div class="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800" role="group" aria-label="Filtro de perfil">
-            <button type="button" data-profile="Casal" class="profile-pill active pl-1.5 pr-3 py-1 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5">
-              <span data-avatar-trigger="Casal" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto do Casal" class="w-6 h-6 rounded-full bg-white/25 dark:bg-slate-800/80 border border-white/40 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
-                <i data-lucide="users" class="w-3.5 h-3.5"></i>
-              </span>
-              <span>Casal</span>
-            </button>
-            <button type="button" data-profile="Micael" class="profile-pill pl-1.5 pr-3 py-1 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
-              <span data-avatar-trigger="Micael" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto de Micael" class="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
-                <i data-lucide="user" class="w-3.5 h-3.5"></i>
-              </span>
-              <span>Micael</span>
-            </button>
-            <button type="button" data-profile="Adria" class="profile-pill pl-1.5 pr-3 py-1 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
-              <span data-avatar-trigger="Adria" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto de Adria" class="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
-                <i data-lucide="user" class="w-3.5 h-3.5"></i>
-              </span>
-              <span>Adria</span>
-            </button>
-            <input id="inputProfilePhoto" type="file" accept="image/*" class="hidden" />
-          </div>
-
-          <!-- Filtro de Mês -->
-          <div class="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800" role="group" aria-label="Filtro de mês">
-            <button id="btnPrevMonth" type="button" title="Mês anterior" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition">
-              <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
-            </button>
-            <select id="monthFilter" aria-label="Selecionar mês" class="bg-transparent px-1.5 py-1 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer"></select>
-            <button id="btnNextMonth" type="button" title="Próximo mês" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition">
-              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="btnInstallApp" type="button" title="Instalar Finanças do Casal no PC ou celular" class="hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 dark:text-slate-950 shadow-sm transition cursor-pointer">
-              <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
-              <span>Instalar App</span>
-            </button>
-            <button id="btnCloudAuth" type="button" title="Entrar com Google para sincronizar PC e celular" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/35 transition">
-              <i id="cloudAuthIcon" data-lucide="cloud-off" class="w-3.5 h-3.5"></i>
-              <span id="cloudAuthLabel">Entrar Google</span>
-            </button>
-            <button id="btnViewMode" type="button" title="Alternar entre Modo Celular e Modo PC" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 border border-sky-200 dark:border-sky-500/35 transition cursor-pointer">
-              <i id="viewModeIcon" data-lucide="monitor" class="w-3.5 h-3.5"></i>
-              <span id="viewModeLabel">Modo PC</span>
-            </button>
-            <button id="btnToggleTheme" type="button" title="Alternar modo claro e escuro" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-amber-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
-              <i id="themeToggleIcon" data-lucide="moon" class="w-3.5 h-3.5"></i>
-              <span id="themeToggleLabel">Escuro</span>
-            </button>
-            <button id="btnExportBackup" type="button" title="Exportar backup JSON para compartilhar" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 transition">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Backup</span>
-            </button>
-            <button id="btnImportBackup" type="button" title="Importar backup JSON" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Importar</span>
-            </button>
-            <input id="inputImportBackup" type="file" accept=".json,application/json" class="hidden" />
-
-            <button id="btnResetDemo" type="button" title="Formatar (zerar todas as informações)" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition">
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              <span>Formatar</span>
-            </button>
-          </div>
+        <!-- Botões Utilitários -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnInstallApp" type="button" title="Instalar Finanças do Casal no PC ou celular" class="hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 dark:text-slate-950 shadow-sm transition cursor-pointer">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Instalar</span>
+          </button>
+          <button id="btnCloudAuth" type="button" title="Entrar com Google para sincronizar PC e celular" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/35 transition cursor-pointer">
+            <span id="cloudAuthIconWrap" class="inline-flex items-center justify-center"><i data-lucide="cloud-off" class="w-3.5 h-3.5"></i></span>
+            <span id="cloudAuthLabel" class="hidden sm:inline">Entrar Google</span>
+          </button>
+          <button id="btnViewMode" type="button" title="Alternar entre Modo Celular e Modo PC" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 border border-sky-200 dark:border-sky-500/35 transition cursor-pointer">
+            <span id="viewModeIconWrap" class="inline-flex items-center justify-center"><i data-lucide="monitor" class="w-3.5 h-3.5"></i></span>
+            <span id="viewModeLabel" class="hidden sm:inline">Modo PC</span>
+          </button>
+          <button id="btnToggleTheme" type="button" title="Alternar modo claro e escuro" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-amber-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+            <span id="themeToggleIconWrap" class="inline-flex items-center justify-center"><i data-lucide="moon" class="w-3.5 h-3.5"></i></span>
+            <span id="themeToggleLabel" class="hidden md:inline">Escuro</span>
+          </button>
+          <button id="btnExportBackup" type="button" title="Exportar backup JSON" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 transition cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden lg:inline">Backup</span>
+          </button>
+          <button id="btnImportBackup" type="button" title="Importar backup JSON" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span class="hidden lg:inline">Importar</span>
+          </button>
+          <input id="inputImportBackup" type="file" accept=".json,application/json" class="hidden" />
+          <button id="btnResetDemo" type="button" title="Formatar (zerar todas as informações)" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span class="hidden xl:inline">Formatar</span>
+          </button>
         </div>
       </div>
 
-      <!-- Abas Principais -->
-      <nav class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="Abas principais">
-        <button type="button" data-tab="saldo" class="tab-btn active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2">
+      <!-- Linha 2: Filtro de Perfil + Filtro de Mês -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <!-- Filtro de Perfil (com foto circular clicável para expandir/alterar) -->
+        <div class="grid grid-cols-3 sm:inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 gap-0.5" role="group" aria-label="Filtro de perfil">
+          <button type="button" data-profile="Casal" class="profile-pill active justify-center sm:justify-start pl-1.5 pr-2.5 sm:pr-3 py-1.5 sm:py-1 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer">
+            <span data-avatar-trigger="Casal" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto do Casal" class="w-6 h-6 rounded-full bg-white/25 dark:bg-slate-800/80 border border-white/40 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
+              <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            </span>
+            <span>Casal</span>
+          </button>
+          <button type="button" data-profile="Micael" class="profile-pill justify-center sm:justify-start pl-1.5 pr-2.5 sm:pr-3 py-1.5 sm:py-1 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 cursor-pointer">
+            <span data-avatar-trigger="Micael" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto de Micael" class="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
+              <i data-lucide="user" class="w-3.5 h-3.5"></i>
+            </span>
+            <span>Micael</span>
+          </button>
+          <button type="button" data-profile="Adria" class="profile-pill justify-center sm:justify-start pl-1.5 pr-2.5 sm:pr-3 py-1.5 sm:py-1 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 cursor-pointer">
+            <span data-avatar-trigger="Adria" role="button" tabindex="0" title="Clique na foto para ampliar ou adicionar foto de Adria" class="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 transition">
+              <i data-lucide="user" class="w-3.5 h-3.5"></i>
+            </span>
+            <span>Adria</span>
+          </button>
+          <input id="inputProfilePhoto" type="file" accept="image/*" class="hidden" />
+        </div>
+
+        <!-- Filtro de Mês -->
+        <div class="flex items-center justify-between sm:inline-flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800" role="group" aria-label="Filtro de mês">
+          <button id="btnPrevMonth" type="button" title="Mês anterior" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <select id="monthFilter" aria-label="Selecionar mês" class="bg-transparent px-2.5 py-1 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer text-center"></select>
+          <button id="btnNextMonth" type="button" title="Próximo mês" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Barra de Navegação Fixa (Compacta no Celular e PC — não ocupa metade da tela!) -->
+  <div class="bg-white/95 dark:bg-[#0d1321]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <nav id="mainTabNav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2" aria-label="Abas principais">
+        <button type="button" data-tab="saldo" class="tab-btn active px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span>Saldo Casal</span>
         </button>
-        <button type="button" data-tab="despesas" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+        <button type="button" data-tab="despesas" class="tab-btn px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
           <i data-lucide="receipt" class="w-4 h-4"></i>
-          <span>Despesas Casal</span>
+          <span>Despesas</span>
         </button>
-        <button type="button" data-tab="mes" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+        <button type="button" data-tab="mes" class="tab-btn px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
           <i data-lucide="calendar-days" class="w-4 h-4"></i>
           <span>Mês</span>
         </button>
-        <button type="button" data-tab="meta" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+        <button type="button" data-tab="meta" class="tab-btn px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
           <i data-lucide="piggy-bank" class="w-4 h-4"></i>
-          <span>Meta Conta Conjunta</span>
+          <span>Meta Conjunta</span>
         </button>
-        <button type="button" data-tab="compras" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+        <button type="button" data-tab="compras" class="tab-btn px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
           <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-          <span>Compras Futuras</span>
+          <span>Compras</span>
         </button>
-        <button type="button" data-tab="negociacoes" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+        <button type="button" data-tab="negociacoes" class="tab-btn px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
           <i data-lucide="handshake" class="w-4 h-4"></i>
           <span>Negociações</span>
           <span id="badgeSerasaCount" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 dark:bg-rose-500/25 text-rose-700 dark:text-rose-300">3</span>
         </button>
-        <button type="button" data-tab="notificacoes" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-2">
+        <button type="button" data-tab="notificacoes" class="tab-btn px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
           <i data-lucide="bell" class="w-4 h-4"></i>
           <span>Notificações</span>
           <span id="badgeNotifCount" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300">0</span>
         </button>
       </nav>
     </div>
-  </header>
+  </div>
 
   <!-- Conteúdo Principal -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
 
     <!-- Aviso de Salvamento Automático -->
     <div id="demoBanner" class="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-500/30 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-sky-900 dark:text-sky-200">
@@ -202,11 +209,11 @@
       </div>
 
       <!-- KPIs -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="saldoKpiGrid"></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="saldoKpiGrid"></div>
 
       <!-- Maior Prejuízo Financeiro + Receitas -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-5 card-surface p-5 flex flex-col justify-between bg-gradient-to-br from-white to-rose-50/50 dark:from-slate-900 dark:to-rose-950/35 border-rose-200/80 dark:border-rose-500/30">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="lg:col-span-5 card-surface p-4 sm:p-5 flex flex-col justify-between bg-gradient-to-br from-white to-rose-50/50 dark:from-slate-900 dark:to-rose-950/35 border-rose-200/80 dark:border-rose-500/30">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-500/20 px-2.5 py-1 rounded-full">
@@ -217,13 +224,13 @@
             </div>
             <div id="biggestLossContent" class="space-y-3"></div>
           </div>
-          <div class="mt-4 pt-3 border-t border-rose-100 dark:border-rose-500/20 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+          <div class="mt-4 pt-3 border-t border-rose-100 dark:border-rose-500/20 flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
             <span>Custo mensal estimado de juros + IOF:</span>
-            <strong id="monthlyInterestIofTotal" class="text-rose-700 dark:text-rose-400 text-sm">R$ 0,00</strong>
+            <strong id="monthlyInterestIofTotal" class="text-rose-700 dark:text-rose-400 text-sm tabular-nums shrink-0">R$ 0,00</strong>
           </div>
         </div>
 
-        <div class="lg:col-span-7 card-surface p-5 flex flex-col justify-between">
+        <div class="lg:col-span-7 card-surface p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
@@ -233,12 +240,12 @@
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Salários e rendas extras que entram no mês</p>
               </div>
-              <div class="flex items-center gap-3">
-                <div class="text-right">
+              <div class="flex items-center justify-between sm:justify-end gap-3">
+                <div class="text-left sm:text-right">
                   <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">Total Receitas</span>
-                  <span id="saldoTotalIncome" class="text-base font-bold text-emerald-700 dark:text-emerald-400">R$ 0,00</span>
+                  <span id="saldoTotalIncome" class="text-base font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">R$ 0,00</span>
                 </div>
-                <button id="btnAddIncome" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition">
+                <button id="btnAddIncome" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition cursor-pointer">
                   <i data-lucide="plus" class="w-4 h-4"></i>
                   <span>Nova Receita</span>
                 </button>
@@ -250,8 +257,8 @@
       </div>
 
       <!-- Gráficos -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-8 card-surface p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="lg:col-span-8 card-surface p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
             <div>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Projeção de Saldo e Despesas (Próximos 12 Meses)</h3>
@@ -259,18 +266,18 @@
             </div>
             <div id="greenMonthPill" class="text-xs font-semibold px-3 py-1 rounded-full self-start sm:self-auto"></div>
           </div>
-          <div class="relative h-80">
+          <div class="relative h-64 sm:h-80">
             <canvas id="projectionChart"></canvas>
           </div>
           <div id="projectionSummaryStrip" class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
         </div>
 
-        <div class="lg:col-span-4 card-surface p-5 flex flex-col">
+        <div class="lg:col-span-4 card-surface p-4 sm:p-5 flex flex-col">
           <div class="mb-4">
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Para Onde Vai o Dinheiro</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">Peso de cada bloco nas saídas de <span class="active-month-text font-semibold">Jan/27</span></p>
           </div>
-          <div class="relative h-60 flex-1">
+          <div class="relative h-56 sm:h-60 flex-1">
             <canvas id="breakdownChart"></canvas>
           </div>
           <div id="breakdownLegend" class="mt-3 grid grid-cols-2 gap-2 text-xs"></div>
@@ -278,9 +285,9 @@
       </div>
 
       <!-- Recomendações para Quitar Dívidas + Medidas para Sair do Vermelho -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-6 card-surface p-5">
-          <div class="flex items-center justify-between gap-2 mb-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="lg:col-span-6 card-surface p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <i data-lucide="zap" class="w-4 h-4 text-amber-500 dark:text-amber-400"></i>
               Recomendações para Quitar Dívidas
@@ -290,8 +297,8 @@
           <div id="payoffRecsList" class="space-y-3"></div>
         </div>
 
-        <div class="lg:col-span-6 card-surface p-5">
-          <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="lg:col-span-6 card-surface p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <div>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
@@ -306,24 +313,25 @@
       </div>
 
       <!-- Tabela Mês a Mês -->
-      <div class="card-surface p-5">
+      <div class="card-surface p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Tabela de Projeção Mês a Mês (Próximos 12 Meses)</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">Mostra quando as parcelas acabam, faturas variáveis de cada mês e quanto acumula na conta conjunta</p>
           </div>
+          <span class="sm:hidden text-[11px] text-slate-400 dark:text-slate-500">Deslize para o lado &rarr;</span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+        <div class="table-scroll-wrap -mx-4 px-4 sm:mx-0 sm:px-0">
+          <table class="w-full min-w-[600px] table-sticky-col text-left text-xs sm:text-sm border-collapse">
             <thead>
-              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs uppercase">
-                <th class="py-2.5 px-3 font-semibold">Mês</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Receita</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Despesas + Dívidas</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Saldo Mensal</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Aporte Conjunta</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Acumulado Invest.</th>
-                <th class="py-2.5 px-3 font-semibold text-center">Status</th>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs uppercase">
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Mês</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Receita</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Despesas + Dívidas</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Saldo Mensal</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Aporte Conjunta</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Acumulado Invest.</th>
+                <th class="py-2.5 px-3 font-semibold text-center whitespace-nowrap">Status</th>
               </tr>
             </thead>
             <tbody id="projectionTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
@@ -333,9 +341,9 @@
     </section>
 
     <!-- ABA 2: DESPESAS CASAL -->
-    <section id="tab-despesas" class="tab-panel hidden space-y-6 fade-in">
+    <section id="tab-despesas" class="tab-panel hidden space-y-5 sm:space-y-6 fade-in">
       <!-- Cartões do Casal (Sicredi, Neon, Mercado Pago) -->
-      <div class="card-surface p-5">
+      <div class="card-surface p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
@@ -345,9 +353,9 @@
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Mostra a fatura do mês selecionado, a próxima fatura e quanto sobra de limite</p>
           </div>
-          <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap">
             <span id="cardsTotalLimitBadge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30">Limite total: R$ 5.200,00</span>
-            <button id="btnAddCard" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-500/20 hover:bg-purple-100 dark:hover:bg-purple-500/30 text-purple-700 dark:text-purple-200 border border-purple-200 dark:border-purple-500/35 text-xs sm:text-sm font-semibold transition">
+            <button id="btnAddCard" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-500/20 hover:bg-purple-100 dark:hover:bg-purple-500/30 text-purple-700 dark:text-purple-200 border border-purple-200 dark:border-purple-500/35 text-xs sm:text-sm font-semibold transition cursor-pointer">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Novo Cartão</span>
             </button>
@@ -357,8 +365,8 @@
       </div>
 
       <!-- Despesas & Dívidas Mensais -->
-      <div class="card-surface p-5">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+      <div class="card-surface p-4 sm:p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
               <i data-lucide="receipt" class="w-5 h-5 text-rose-600 dark:text-rose-400"></i>
@@ -367,27 +375,27 @@
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Edite qualquer despesa para ajustar o mês atual ou informar um valor diferente para a próxima fatura</p>
           </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <div class="relative flex-1 sm:flex-initial min-w-[175px]">
+          <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap">
+            <div class="relative col-span-2 sm:flex-initial sm:min-w-[180px]">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"></i>
               <input id="expenseSearchInput" type="text" placeholder="Pesquisar despesa..." autocomplete="off" class="w-full sm:w-48 h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-              <button id="btnClearExpenseSearch" type="button" title="Limpar pesquisa" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+              <button id="btnClearExpenseSearch" type="button" title="Limpar pesquisa" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <select id="expenseCategoryFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <select id="expenseCategoryFilter" class="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="all">Todas categorias</option>
               <option value="Fixa">Fixas</option>
               <option value="Variável">Variáveis</option>
               <option value="Dívida">Dívidas Parceladas</option>
             </select>
-            <select id="expensePaymentFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <select id="expensePaymentFilter" class="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="all">Todos pagamentos</option>
               <option value="Cartão">Cartão</option>
               <option value="Pix">Pix</option>
               <option value="Boleto">Boleto</option>
             </select>
-            <button id="btnAddExpense" type="button" class="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition whitespace-nowrap">
+            <button id="btnAddExpense" type="button" class="col-span-2 sm:col-span-1 h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition whitespace-nowrap cursor-pointer">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Nova Despesa / Dívida</span>
             </button>
@@ -398,7 +406,7 @@
     </section>
 
     <!-- ABA 3: MÊS (FATURAS VARIÁVEIS & PRÓXIMA FATURA) -->
-    <section id="tab-mes" class="tab-panel hidden space-y-6 fade-in">
+    <section id="tab-mes" class="tab-panel hidden space-y-5 sm:space-y-6 fade-in">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
@@ -409,25 +417,25 @@
             Compare o mês atual com a próxima fatura e ajuste valores variáveis (ex.: janeiro R$ 100 e fevereiro R$ 300).
           </p>
         </div>
-        <button id="btnAddExpenseFromMes" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition self-start sm:self-auto">
+        <button id="btnAddExpenseFromMes" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition self-stretch sm:self-auto cursor-pointer">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>Nova Despesa / Fatura</span>
         </button>
       </div>
 
       <!-- Seletor rápido de meses -->
-      <div id="mesQuickPills" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+      <div id="mesQuickPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
 
       <!-- KPIs do Mês -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="mesKpiGrid"></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="mesKpiGrid"></div>
 
       <!-- Comparativo de Faturas dos Cartões (Mês Atual vs Próximo Mês) -->
-      <div class="card-surface p-5">
+      <div class="card-surface p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
-            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
               <i data-lucide="credit-card" class="w-4 h-4 text-purple-600 dark:text-purple-400"></i>
-              Faturas dos Cartões: <span class="active-month-text">Jan/27</span> vs. <span class="next-month-text">Fev/27</span>
+              <span>Faturas dos Cartões: <span class="active-month-text">Jan/27</span> vs. <span class="next-month-text">Fev/27</span></span>
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">Veja quanto muda de uma fatura para a próxima em cada cartão</p>
           </div>
@@ -436,8 +444,8 @@
       </div>
 
       <!-- Gráficos em Linha (Valores de Cada Mês) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-7 card-surface p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="lg:col-span-7 card-surface p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -447,12 +455,12 @@
               <p class="text-xs text-slate-500 dark:text-slate-400">Valores de saídas totais, faturas dos cartões e receitas em cada mês</p>
             </div>
           </div>
-          <div class="relative h-72">
+          <div class="relative h-64 sm:h-72">
             <canvas id="mesMonthlyTrendChart"></canvas>
           </div>
         </div>
 
-        <div class="lg:col-span-5 card-surface p-5">
+        <div class="lg:col-span-5 card-surface p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -462,30 +470,31 @@
               <p class="text-xs text-slate-500 dark:text-slate-400">Linha de evolução de cada cartão ao longo de 2027</p>
             </div>
           </div>
-          <div class="relative h-72">
+          <div class="relative h-64 sm:h-72">
             <canvas id="mesCardsTrendChart"></canvas>
           </div>
         </div>
       </div>
 
       <!-- Lista de Despesas/Faturas com ajuste rápido do mês atual e próxima fatura -->
-      <div class="card-surface p-5">
+      <div class="card-surface p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Despesas &amp; Faturas Variáveis</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">Clique em <strong>Próx. Fatura</strong> para definir um valor diferente para o próximo mês ou qualquer outro mês</p>
           </div>
+          <span class="sm:hidden text-[11px] text-slate-400 dark:text-slate-500">Deslize para o lado &rarr;</span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+        <div class="table-scroll-wrap -mx-4 px-4 sm:mx-0 sm:px-0">
+          <table class="w-full min-w-[640px] table-sticky-col text-left text-xs sm:text-sm border-collapse">
             <thead>
-              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs uppercase">
-                <th class="py-2.5 px-3 font-semibold">Despesa / Cartão</th>
-                <th class="py-2.5 px-3 font-semibold">Pagamento</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Mês Atual (<span class="active-month-text">Jan/27</span>)</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Próx. Fatura (<span class="next-month-text">Fev/27</span>)</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Diferença</th>
-                <th class="py-2.5 px-3 font-semibold text-right">Ações</th>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs uppercase">
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Despesa / Cartão</th>
+                <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Pagamento</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Mês Atual (<span class="active-month-text">Jan/27</span>)</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Próx. Fatura (<span class="next-month-text">Fev/27</span>)</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Diferença</th>
+                <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Ações</th>
               </tr>
             </thead>
             <tbody id="mesExpensesTable" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
@@ -508,10 +517,10 @@
       </div>
 
       <!-- Resumo da Meta -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="metaSummaryGrid"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="metaSummaryGrid"></div>
 
       <!-- Limite de Gasto do Casal & Por que Fazer -->
-      <div class="card-surface p-5 sm:p-6">
+      <div class="card-surface p-4 sm:p-6">
         <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
           <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <i data-lucide="gauge" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
@@ -520,19 +529,19 @@
           <span id="limitPctDisplay" class="text-xs font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-full">75% da receita</span>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
           <div class="lg:col-span-6 space-y-4">
             <div class="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
-              <div class="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+              <div class="flex items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                 <span>Ajustar teto máximo de gastos mensais:</span>
-                <strong id="limitValueDisplay" class="text-indigo-700 dark:text-indigo-300 text-sm">R$ 0,00</strong>
+                <strong id="limitValueDisplay" class="text-indigo-700 dark:text-indigo-300 text-sm tabular-nums shrink-0">R$ 0,00</strong>
               </div>
               <div class="flex items-center gap-2">
-                <button type="button" data-action="set-spending-limit" data-delta="-5" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 text-xs font-bold transition cursor-pointer shrink-0" title="Reduzir 5%">-5%</button>
+                <button type="button" data-action="set-spending-limit" data-delta="-5" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 text-xs font-bold transition cursor-pointer shrink-0" title="Reduzir 5%">-5%</button>
                 <input id="spendingLimitSlider" type="range" min="50" max="90" step="5" value="75" class="flex-1 w-full accent-indigo-600 cursor-pointer" />
-                <button type="button" data-action="set-spending-limit" data-delta="5" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 text-xs font-bold transition cursor-pointer shrink-0" title="Aumentar 5%">+5%</button>
+                <button type="button" data-action="set-spending-limit" data-delta="5" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 text-xs font-bold transition cursor-pointer shrink-0" title="Aumentar 5%">+5%</button>
               </div>
-              <div class="flex justify-between text-[11px] text-slate-400 dark:text-slate-500">
+              <div class="flex justify-between text-[11px] text-slate-400 dark:text-slate-500 gap-1">
                 <button type="button" data-action="set-spending-limit" data-pct="50" class="hover:text-indigo-600 dark:hover:text-indigo-300 transition cursor-pointer">50% (Agressivo)</button>
                 <button type="button" data-action="set-spending-limit" data-pct="70" class="hover:text-indigo-600 dark:hover:text-indigo-300 transition cursor-pointer">70% (Ideal c/ dívidas)</button>
                 <button type="button" data-action="set-spending-limit" data-pct="90" class="hover:text-indigo-600 dark:hover:text-indigo-300 transition cursor-pointer">90% (Apertado)</button>
@@ -547,7 +556,7 @@
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">R$</span>
-                <input id="investmentGoalInput" type="number" min="50" step="25" value="250" class="w-24 px-2.5 py-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-500/40 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <input id="investmentGoalInput" type="number" min="25" step="25" value="250" class="w-24 px-2.5 py-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-500/40 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 <span class="text-xs text-slate-500 dark:text-slate-400">/mês</span>
               </div>
             </div>
@@ -558,7 +567,7 @@
             <ul class="space-y-2.5 list-none">
               <li class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
                 <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
-                <span><strong>Trava o vazamento invisível:</strong> pequenos gastos em delivery, apps e cartão sem teto consomem exatamente os <strong>R$ 250/mês</strong> que iriam para a conta conjunta.</span>
+                <span><strong>Trava o vazamento invisível:</strong> pequenos gastos em delivery, apps e cartão sem teto consomem exatamente os <strong class="investment-goal-text">R$ 250,00</strong>/mês que iriam para a conta conjunta.</span>
               </li>
               <li class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
                 <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
@@ -575,7 +584,7 @@
     </section>
 
     <!-- ABA 5: COMPRAS FUTURAS -->
-    <section id="tab-compras" class="tab-panel hidden space-y-6 fade-in">
+    <section id="tab-compras" class="tab-panel hidden space-y-5 sm:space-y-6 fade-in">
       <div id="comprasAdvisorAlert" class="rounded-2xl p-4 border flex items-start gap-3"></div>
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -587,21 +596,21 @@
             Guarde dinheiro para comprar à vista ou lance direto no cartão com parcelas automáticas nas Despesas.
           </p>
         </div>
-        <button id="btnAddPurchase" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition self-start sm:self-auto">
+        <button id="btnAddPurchase" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition self-stretch sm:self-auto cursor-pointer">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>Nova Compra Futura</span>
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="comprasSummaryGrid"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4" id="comprasSummaryGrid"></div>
       <div id="purchasesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
     <!-- ABA 6: NEGOCIAÇÕES (SERASA) -->
-    <section id="tab-negociacoes" class="tab-panel hidden space-y-6 fade-in">
+    <section id="tab-negociacoes" class="tab-panel hidden space-y-5 sm:space-y-6 fade-in">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
             <span>Negociações Serasa</span>
             <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 active-profile-text">Casal</span>
           </h2>
@@ -609,27 +618,27 @@
             Dívidas negativadas, cálculo automático de juros + IOF e alertas quando estiver perto de quitar.
           </p>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <div class="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 text-xs">
-            <button type="button" data-strategy="avalanche" class="strategy-btn px-2.5 py-1.5 rounded-lg font-semibold">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div class="grid grid-cols-2 sm:inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 text-xs">
+            <button type="button" data-strategy="avalanche" class="strategy-btn px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">
               Avalanche (Maior Juros)
             </button>
-            <button type="button" data-strategy="snowball" class="strategy-btn px-2.5 py-1.5 rounded-lg font-semibold">
+            <button type="button" data-strategy="snowball" class="strategy-btn px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">
               Bola de Neve (Mais Perto)
             </button>
           </div>
-          <button id="btnAddNegotiation" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 dark:bg-rose-500 hover:bg-rose-700 dark:hover:bg-rose-400 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <button id="btnAddNegotiation" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 dark:bg-rose-500 hover:bg-rose-700 dark:hover:bg-rose-400 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Nova Dívida Serasa</span>
           </button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="serasaKpiGrid"></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="serasaKpiGrid"></div>
       <div id="negotiationsList" class="space-y-4"></div>
 
       <!-- Simulador de Juros + IOF -->
-      <div class="card-surface p-5 bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-900 dark:to-slate-950 text-white border-slate-700">
+      <div class="card-surface p-4 sm:p-5 bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-900 dark:to-slate-950 text-white border-slate-700">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
@@ -673,9 +682,8 @@
       </div>
     </section>
 
-
     <!-- ABA 7: NOTIFICAÇÕES (HISTÓRICO DE ALTERAÇÕES + PARCELAS) -->
-    <section id="tab-notificacoes" class="tab-panel hidden space-y-6 fade-in">
+    <section id="tab-notificacoes" class="tab-panel hidden space-y-5 sm:space-y-6 fade-in">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
@@ -702,10 +710,10 @@
       </div>
 
       <!-- KPIs -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="notifKpiGrid"></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="notifKpiGrid"></div>
 
       <!-- Bloco 1: Informações das Parcelas & Vencimentos -->
-      <div class="card-surface p-5">
+      <div class="card-surface p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -719,7 +727,7 @@
       </div>
 
       <!-- Bloco 2: Histórico de Alterações (Quem mexeu e o que mudou) -->
-      <div class="card-surface p-5">
+      <div class="card-surface p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -728,14 +736,14 @@
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">Registro automático com data, hora e quem fez cada alteração (sincronizado na nuvem)</p>
           </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <select id="notifActorFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <div class="grid grid-cols-2 sm:flex items-center gap-2">
+            <select id="notifActorFilter" class="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <option value="all">Quem mexeu: Todos</option>
               <option value="Micael">Micael</option>
               <option value="Adria">Adria</option>
               <option value="Casal">Casal</option>
             </select>
-            <select id="notifCategoryFilter" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select id="notifCategoryFilter" class="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <option value="all">Todas as áreas</option>
               <option value="despesa">Despesas</option>
               <option value="negociacao">Negociações Serasa</option>
@@ -753,11 +761,11 @@
   </main>
 
   <!-- Modal -->
-  <div id="modalBackdrop" class="fixed inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111827] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 fade-in text-slate-900 dark:text-slate-100">
+  <div id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="fixed inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-[#111827] rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto p-4 sm:p-6 fade-in text-slate-900 dark:text-slate-100">
       <div class="flex items-center justify-between gap-3 mb-4">
         <h3 id="modalTitle" class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">Título</h3>
-        <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Fechar">
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Fechar">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -766,11 +774,11 @@
   </div>
 
   <!-- Modal Expandir Foto / Avatar -->
-  <div id="photoLightbox" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+  <div id="photoLightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white dark:bg-[#111827] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-sm w-full p-5 fade-in text-slate-900 dark:text-slate-100 space-y-4">
       <div class="flex items-center justify-between gap-3">
         <h3 id="lightboxTitle" class="text-base font-bold text-slate-900 dark:text-slate-100">Foto</h3>
-        <button id="btnCloseLightbox" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Fechar foto">
+        <button id="btnCloseLightbox" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Fechar foto">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -780,9 +788,9 @@
   </div>
 
   <!-- Notificação Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl border border-emerald-500/40">
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl border border-emerald-500/40">
     <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-    <span id="toastText">Salvo!</span>
+    <span id="toastText" class="leading-snug">Salvo!</span>
   </div>
 
   <!-- Firebase SDK (Login Google + Banco Firestore em tempo real) -->
@@ -791,30 +799,27 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-17"></script>
-  <script src="js/data.js?v=2027-17"></script>
-  <script src="js/charts.js?v=2027-17"></script>
-  <script src="js/ui.js?v=2027-17"></script>
-  <script src="js/app.js?v=2027-17"></script>
-  <script src="js/firebase.js?v=2027-17"></script>
+  <script src="js/finance.js?v=2027-18"></script>
+  <script src="js/data.js?v=2027-18"></script>
+  <script src="js/charts.js?v=2027-18"></script>
+  <script src="js/ui.js?v=2027-18"></script>
+  <script src="js/app.js?v=2027-18"></script>
+  <script src="js/firebase.js?v=2027-18"></script>
 
-  <!-- Registro PWA (Instalável no PC, Android e iPhone) -->
+  <!-- Registro PWA + Modo PC / Modo Celular -->
   <script>
     (function () {
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('./sw.js?v=2027-17').catch(function () {});
+          navigator.serviceWorker.register('./sw.js?v=2027-18').catch(function () {});
         });
       }
 
-      var installBtn = document.getElementById('btnInstallApp');
-      if (!installBtn) return;
-
-      var deferredPrompt = null;
-      var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-
-      function showToastHint(message) {
+      function notifyUser(message) {
+        if (typeof window.showToast === 'function') {
+          window.showToast(message, 4200);
+          return;
+        }
         var toast = document.getElementById('toast');
         var toastText = document.getElementById('toastText');
         if (!toast || !toastText) return;
@@ -825,46 +830,52 @@
         window.__pwaToastTimer = window.setTimeout(function () {
           toast.classList.add('hidden');
           toast.classList.remove('flex');
-        }, 5000);
+        }, 4200);
       }
 
-      if (isIOS && !isStandalone) {
-        installBtn.classList.remove('hidden');
-      }
+      var installBtn = document.getElementById('btnInstallApp');
+      if (installBtn) {
+        var deferredPrompt = null;
+        var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
-      window.addEventListener('beforeinstallprompt', function (event) {
-        event.preventDefault();
-        deferredPrompt = event;
-        if (!isStandalone) {
+        if (isIOS && !isStandalone) {
           installBtn.classList.remove('hidden');
         }
-      });
 
-      installBtn.addEventListener('click', function () {
-        if (deferredPrompt) {
-          deferredPrompt.prompt();
-          deferredPrompt.userChoice.then(function (choice) {
-            if (choice && choice.outcome === 'accepted') {
-              installBtn.classList.add('hidden');
-            }
-            deferredPrompt = null;
-          });
-          return;
-        }
-        if (isIOS) {
-          showToastHint('No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".');
-        }
-      });
+        window.addEventListener('beforeinstallprompt', function (event) {
+          event.preventDefault();
+          deferredPrompt = event;
+          if (!isStandalone) {
+            installBtn.classList.remove('hidden');
+          }
+        });
 
-      window.addEventListener('appinstalled', function () {
-        deferredPrompt = null;
-        installBtn.classList.add('hidden');
-        showToastHint('App instalado! Agora você pode abrir direto da tela inicial.');
-      });
+        installBtn.addEventListener('click', function () {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function (choice) {
+              if (choice && choice.outcome === 'accepted') {
+                installBtn.classList.add('hidden');
+              }
+              deferredPrompt = null;
+            });
+            return;
+          }
+          if (isIOS) {
+            notifyUser('No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".');
+          }
+        });
 
-      // Alternar Modo PC / Modo Celular (útil no app instalado no celular)
+        window.addEventListener('appinstalled', function () {
+          deferredPrompt = null;
+          installBtn.classList.add('hidden');
+          notifyUser('App instalado! Agora você pode abrir direto da tela inicial.');
+        });
+      }
+
+      // Alternar Modo PC / Modo Celular (útil no celular / PWA)
       var viewModeBtn = document.getElementById('btnViewMode');
-      var viewModeIcon = document.getElementById('viewModeIcon');
       var viewModeLabel = document.getElementById('viewModeLabel');
       var viewportMeta = document.getElementById('viewportMeta');
       var VIEW_MODE_KEY = 'financas_view_mode';
@@ -874,17 +885,22 @@
         if (viewportMeta) {
           viewportMeta.setAttribute(
             'content',
-            isDesktop ? 'width=1280, user-scalable=yes' : 'width=device-width, initial-scale=1.0'
+            isDesktop ? 'width=1280, user-scalable=yes' : 'width=device-width, initial-scale=1.0, viewport-fit=cover'
           );
         }
         document.documentElement.classList.toggle('force-desktop-mode', isDesktop);
         if (viewModeLabel) {
           viewModeLabel.textContent = isDesktop ? 'Modo Celular' : 'Modo PC';
         }
-        if (viewModeIcon) {
-          viewModeIcon.setAttribute('data-lucide', isDesktop ? 'smartphone' : 'monitor');
-          if (window.lucide && typeof window.lucide.createIcons === 'function') {
-            window.lucide.createIcons();
+        if (typeof window.setWrappedIcon === 'function') {
+          window.setWrappedIcon('viewModeIconWrap', isDesktop ? 'smartphone' : 'monitor', 'w-3.5 h-3.5');
+        } else {
+          var iconWrap = document.getElementById('viewModeIconWrap');
+          if (iconWrap) {
+            iconWrap.innerHTML = '<i data-lucide="' + (isDesktop ? 'smartphone' : 'monitor') + '" class="w-3.5 h-3.5"></i>';
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+              window.lucide.createIcons({ nodes: [iconWrap] });
+            }
           }
         }
         if (viewModeBtn) {
@@ -897,9 +913,12 @@
         } catch (e) {}
         window.setTimeout(function () {
           window.dispatchEvent(new Event('resize'));
+          if (typeof window.resizeVisibleCharts === 'function') {
+            window.resizeVisibleCharts();
+          }
         }, 120);
         if (notify) {
-          showToastHint(isDesktop ? 'Modo PC ativado! Dê zoom com os dedos se quiser.' : 'Modo Celular ativado!');
+          notifyUser(isDesktop ? 'Modo PC ativado! Dê zoom com os dedos se quiser.' : 'Modo Celular ativado!');
         }
       }
 

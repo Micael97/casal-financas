@@ -27,6 +27,7 @@ let fbUnsubscribe = null;
 let fbPushTimer = null;
 let fbReady = false;
 let fbInitialized = false;
+let fbLastAppliedUpdatedAt = 0;
 
 function isFirebaseConfigured() {
   return Boolean(
@@ -40,26 +41,35 @@ function isFirebaseConfigured() {
 function updateCloudButtonUI(status, detailText) {
   const btn = document.getElementById('btnCloudAuth');
   const label = document.getElementById('cloudAuthLabel');
-  const icon = document.getElementById('cloudAuthIcon');
   if (!btn || !label) return;
 
+  let iconName = 'cloud-off';
   if (status === 'connected') {
-    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/35 transition';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/35 transition cursor-pointer';
     label.textContent = 'Nuvem ✓';
     btn.title = detailText || 'Conectado ao Firebase — clique para gerenciar ou sair';
-    if (icon) icon.setAttribute('data-lucide', 'cloud');
+    iconName = 'cloud';
   } else if (status === 'syncing') {
-    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/35 transition';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/35 transition cursor-pointer';
     label.textContent = 'Sincronizando...';
     btn.title = 'Sincronizando com a nuvem...';
-    if (icon) icon.setAttribute('data-lucide', 'refresh-cw');
+    iconName = 'refresh-cw';
   } else {
-    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/35 transition';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/35 transition cursor-pointer';
     label.textContent = 'Entrar Google';
     btn.title = detailText || 'Entrar com Google para sincronizar PC e celular';
-    if (icon) icon.setAttribute('data-lucide', 'cloud-off');
+    iconName = 'cloud-off';
   }
-  if (window.lucide) lucide.createIcons();
+
+  if (typeof setWrappedIcon === 'function') {
+    setWrappedIcon('cloudAuthIconWrap', iconName, 'w-3.5 h-3.5' + (status === 'syncing' ? ' animate-spin' : ''));
+  } else {
+    const wrap = document.getElementById('cloudAuthIconWrap');
+    if (wrap) {
+      wrap.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5"></i>`;
+      if (window.lucide) lucide.createIcons({ nodes: [wrap] });
+    }
+  }
 }
 
 function getCloudDocRef() {
@@ -72,10 +82,13 @@ function writeStateNowToCloud(appState, showFeedback = false) {
   const docRef = getCloudDocRef();
   if (!docRef) return Promise.resolve(false);
 
+  const nowTs = Date.now();
+  fbLastAppliedUpdatedAt = nowTs;
+
   return docRef.set({
     payload: JSON.stringify(appState),
     _clientId: CLOUD_CLIENT_ID,
-    _updatedAt: Date.now(),
+    _updatedAt: nowTs,
     _updatedBy: fbUser.email || ''
   }).then(() => {
     updateCloudButtonUI('connected', `Conectado: ${fbUser.email}`);
@@ -98,12 +111,13 @@ window.pushStateToCloud = function pushStateToCloud(appState) {
   clearTimeout(fbPushTimer);
   fbPushTimer = setTimeout(() => {
     writeStateNowToCloud(appState, false);
-  }, 400);
+  }, 450);
 };
 
 function startCloudSync(user) {
   fbUser = user;
   fbReady = false;
+  fbLastAppliedUpdatedAt = 0;
   updateCloudButtonUI('syncing');
 
   const docRef = getCloudDocRef();
@@ -114,7 +128,9 @@ function startCloudSync(user) {
     fbReady = true;
     if (snap.exists && snap.data() && snap.data().payload) {
       try {
-        const remote = JSON.parse(snap.data().payload);
+        const snapData = snap.data();
+        fbLastAppliedUpdatedAt = Number(snapData._updatedAt) || 0;
+        const remote = JSON.parse(snapData.payload);
         if (typeof window.applyRemoteState === 'function') {
           window.applyRemoteState(remote);
         }
@@ -146,6 +162,10 @@ function startCloudSync(user) {
       const data = liveSnap.data();
       if (!data || !data.payload) return;
       if (data._clientId === CLOUD_CLIENT_ID) return;
+
+      const remoteTs = Number(data._updatedAt) || 0;
+      if (remoteTs > 0 && remoteTs === fbLastAppliedUpdatedAt) return;
+      fbLastAppliedUpdatedAt = remoteTs;
 
       try {
         const remote = JSON.parse(data.payload);

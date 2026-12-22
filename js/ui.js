@@ -4,8 +4,37 @@
 
 let currentModalSubmit = null;
 let toastTimer = null;
+let lastScrolledTab = null;
 
-function showToast(msg) {
+function refreshIcons(rootEl) {
+  if (!window.lucide || typeof window.lucide.createIcons !== 'function') return;
+  try {
+    if (rootEl && rootEl.nodeType === 1) {
+      window.lucide.createIcons({ nodes: [rootEl] });
+    } else {
+      window.lucide.createIcons();
+    }
+  } catch (e) {
+    window.lucide.createIcons();
+  }
+}
+
+function setWrappedIcon(wrapId, iconName, cls = 'w-3.5 h-3.5') {
+  const wrap = document.getElementById(wrapId);
+  if (!wrap) return;
+  const safeName = String(iconName || '').replace(/[^a-z0-9-]/gi, '');
+  if (!safeName) return;
+  wrap.innerHTML = `<i data-lucide="${safeName}" class="${cls}"></i>`;
+  refreshIcons(wrap);
+}
+
+function syncBodyScrollLock() {
+  const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
+  const lightboxOpen = !document.getElementById('photoLightbox')?.classList.contains('hidden');
+  document.body.classList.toggle('overflow-hidden', Boolean(modalOpen || lightboxOpen));
+}
+
+function showToast(msg, durationMs = 2800) {
   const t = document.getElementById('toast');
   const txt = document.getElementById('toastText');
   if (!t || !txt) return;
@@ -13,43 +42,65 @@ function showToast(msg) {
   t.classList.remove('hidden');
   t.classList.add('flex');
   clearTimeout(toastTimer);
+  clearTimeout(window.__pwaToastTimer);
   toastTimer = setTimeout(() => {
     t.classList.add('hidden');
     t.classList.remove('flex');
-  }, 2600);
+  }, durationMs);
 }
+
+window.showToast = showToast;
+window.setWrappedIcon = setWrappedIcon;
+window.refreshIcons = refreshIcons;
 
 function applyTheme(theme) {
   const isDark = theme === 'dark';
   document.documentElement.classList.toggle('dark', isDark);
   const label = document.getElementById('themeToggleLabel');
-  const icon = document.getElementById('themeToggleIcon');
   if (label) label.textContent = isDark ? 'Claro' : 'Escuro';
-  if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+  setWrappedIcon('themeToggleIconWrap', isDark ? 'sun' : 'moon', 'w-3.5 h-3.5');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', isDark ? '#0d1321' : '#059669');
+  }
+  try {
+    localStorage.setItem('financas_theme', isDark ? 'dark' : 'light');
+  } catch (e) {}
 }
 
-function openModal(title, fieldsHtml, onSubmit) {
-  document.getElementById('modalTitle').textContent = title;
+function openModal(title, fieldsHtml, onSubmit, options = {}) {
+  const titleEl = document.getElementById('modalTitle');
   const form = document.getElementById('modalForm');
+  const backdrop = document.getElementById('modalBackdrop');
+  if (!titleEl || !form || !backdrop) return;
+
+  const submitLabel = escapeHtml(options.submitLabel || 'Salvar');
+  const submitCls = options.danger
+    ? 'px-4 py-2 rounded-xl bg-rose-600 dark:bg-rose-500 hover:bg-rose-700 dark:hover:bg-rose-400 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer'
+    : 'px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 hover:bg-slate-800 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer';
+
+  titleEl.textContent = title;
   form.innerHTML = fieldsHtml + `
     <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-      <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold">Cancelar</button>
-      <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 hover:bg-slate-800 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm">Salvar</button>
+      <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-semibold transition cursor-pointer">Cancelar</button>
+      <button type="submit" class="${submitCls}">${submitLabel}</button>
     </div>
   `;
   currentModalSubmit = onSubmit;
-  const backdrop = document.getElementById('modalBackdrop');
   backdrop.classList.remove('hidden');
   backdrop.classList.add('flex');
-  document.getElementById('btnCancelModal').addEventListener('click', closeModal);
-  if (window.lucide) lucide.createIcons();
+  syncBodyScrollLock();
+  document.getElementById('btnCancelModal')?.addEventListener('click', closeModal);
+  refreshIcons(form);
 }
 
 function closeModal() {
   const backdrop = document.getElementById('modalBackdrop');
+  if (!backdrop) return;
   backdrop.classList.add('hidden');
   backdrop.classList.remove('flex');
   currentModalSubmit = null;
+  syncBodyScrollLock();
 }
 
 function ownerSelectHtml(selected, activeProfile) {
@@ -73,31 +124,32 @@ function openPhotoLightbox({ title, src, isCircle = true, isCrest = false, profi
   const actionsEl = document.getElementById('lightboxActions');
   if (!modal || !titleEl || !wrapEl || !actionsEl) return;
 
+  const safeSrc = typeof sanitizeImageSrc === 'function' ? sanitizeImageSrc(src) : String(src || '');
   titleEl.textContent = title || 'Foto';
 
-  if (isCrest) {
+  if (isCrest && safeSrc) {
     wrapEl.innerHTML = `
-      <div class="w-60 h-60 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-700 p-4 flex items-center justify-center shadow-xl">
-        <img src="${escapeHtml(src)}" alt="${escapeHtml(title)}" class="w-full h-full object-contain drop-shadow" />
+      <div class="w-56 h-56 sm:w-60 sm:h-60 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-700 p-4 flex items-center justify-center shadow-xl">
+        <img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(title)}" class="w-full h-full object-contain drop-shadow" />
       </div>
     `;
     actionsEl.innerHTML = `
-      <button type="button" data-lightbox-action="close" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition">
+      <button type="button" data-lightbox-action="close" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
         Fechar
       </button>
     `;
-  } else if (src) {
+  } else if (safeSrc) {
     wrapEl.innerHTML = `
-      <div class="${isCircle ? 'w-64 h-64 rounded-full' : 'w-64 h-64 rounded-2xl'} overflow-hidden border-4 border-emerald-500/40 shadow-xl bg-slate-100 dark:bg-slate-900">
-        <img src="${src}" alt="${escapeHtml(title)}" class="w-full h-full object-cover" />
+      <div class="${isCircle ? 'w-56 h-56 sm:w-64 sm:h-64 rounded-full' : 'w-56 h-56 sm:w-64 sm:h-64 rounded-2xl'} overflow-hidden border-4 border-emerald-500/40 shadow-xl bg-slate-100 dark:bg-slate-900">
+        <img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(title)}" class="w-full h-full object-cover" />
       </div>
     `;
     actionsEl.innerHTML = `
-      <button type="button" data-lightbox-action="upload" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold transition">
+      <button type="button" data-lightbox-action="upload" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer">
         <i data-lucide="camera" class="w-4 h-4"></i>
         <span>Alterar Foto</span>
       </button>
-      <button type="button" data-lightbox-action="remove" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs sm:text-sm font-semibold transition">
+      <button type="button" data-lightbox-action="remove" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs sm:text-sm font-semibold transition cursor-pointer">
         <i data-lucide="trash-2" class="w-4 h-4"></i>
         <span>Remover</span>
       </button>
@@ -111,7 +163,7 @@ function openPhotoLightbox({ title, src, isCircle = true, isCrest = false, profi
       </div>
     `;
     actionsEl.innerHTML = `
-      <button type="button" data-lightbox-action="upload" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold transition">
+      <button type="button" data-lightbox-action="upload" data-profile="${escapeHtml(profile || '')}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer">
         <i data-lucide="camera" class="w-4 h-4"></i>
         <span>Adicionar Foto</span>
       </button>
@@ -120,7 +172,8 @@ function openPhotoLightbox({ title, src, isCircle = true, isCrest = false, profi
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
-  if (window.lucide) lucide.createIcons();
+  syncBodyScrollLock();
+  refreshIcons(modal);
 }
 
 function closePhotoLightbox() {
@@ -128,20 +181,27 @@ function closePhotoLightbox() {
   if (!modal) return;
   modal.classList.add('hidden');
   modal.classList.remove('flex');
+  syncBodyScrollLock();
 }
 
 function renderProfileAvatars(appState) {
   const photos = (appState.settings && appState.settings.profilePhotos) || {};
   document.querySelectorAll('[data-avatar-trigger]').forEach(slot => {
     const prof = slot.dataset.avatarTrigger;
-    const src = photos[prof];
-    if (src) {
-      slot.innerHTML = `<img src="${src}" alt="Foto ${escapeHtml(prof)}" class="w-full h-full object-cover rounded-full" />`;
+    const rawSrc = photos[prof];
+    const safeSrc = typeof sanitizeImageSrc === 'function' ? sanitizeImageSrc(rawSrc) : String(rawSrc || '');
+    const currentKey = safeSrc || '__icon__';
+    if (slot.dataset.renderedKey === currentKey) return;
+    slot.dataset.renderedKey = currentKey;
+
+    if (safeSrc) {
+      slot.innerHTML = `<img src="${escapeHtml(safeSrc)}" alt="Foto ${escapeHtml(prof)}" class="w-full h-full object-cover rounded-full" />`;
       slot.title = `Clique para ampliar ou alterar a foto de ${prof}`;
     } else {
       const iconName = prof === 'Casal' ? 'users' : 'user';
       slot.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5"></i>`;
       slot.title = `Clique para adicionar foto de ${prof}`;
+      refreshIcons(slot);
     }
   });
 }
@@ -150,19 +210,38 @@ function updateHeaderAndTabs(appState) {
   applyTheme(appState.settings.theme || 'light');
   renderProfileAvatars(appState);
 
-  const activeKey = appState.activeMonth || getDefaultMonthKey();
-  const nextKey = shiftMonthKey(activeKey, 1);
+  const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
+  const nextKey = shiftMonthKeyRaw(activeKey, 1);
   const activeLabel = formatMonthLabel(activeKey, false);
   const nextLabel = formatMonthLabel(nextKey, false);
 
-  // Popular filtro de mês no topo
+  // Popular filtro de mês no topo apenas uma vez
   const monthSelect = document.getElementById('monthFilter');
   if (monthSelect) {
-    const keys = getAvailableMonthKeys(activeKey);
-    monthSelect.innerHTML = keys.map(mk =>
-      `<option value="${mk}" ${mk === activeKey ? 'selected' : ''} class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">${formatMonthLabel(mk, false)}</option>`
-    ).join('');
-    monthSelect.value = activeKey;
+    if (monthSelect.options.length === 0) {
+      const keys = getAvailableMonthKeys();
+      monthSelect.innerHTML = keys.map(mk =>
+        `<option value="${mk}" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">${formatMonthLabel(mk, false)}</option>`
+      ).join('');
+    }
+    if (monthSelect.value !== activeKey) {
+      monthSelect.value = activeKey;
+    }
+  }
+
+  const prevMonthBtn = document.getElementById('btnPrevMonth');
+  if (prevMonthBtn) {
+    const atMin = activeKey <= MIN_MONTH_KEY;
+    prevMonthBtn.disabled = atMin;
+    prevMonthBtn.classList.toggle('opacity-35', atMin);
+    prevMonthBtn.classList.toggle('cursor-not-allowed', atMin);
+  }
+  const nextMonthBtn = document.getElementById('btnNextMonth');
+  if (nextMonthBtn) {
+    const atMax = activeKey >= MAX_MONTH_KEY;
+    nextMonthBtn.disabled = atMax;
+    nextMonthBtn.classList.toggle('opacity-35', atMax);
+    nextMonthBtn.classList.toggle('cursor-not-allowed', atMax);
   }
 
   document.querySelectorAll('.active-month-text').forEach(el => {
@@ -172,19 +251,35 @@ function updateHeaderAndTabs(appState) {
     el.textContent = nextLabel;
   });
 
+  const goalFormatted = formatBRL(Number(appState.settings?.investmentGoal) || 250);
+  document.querySelectorAll('.investment-goal-text').forEach(el => {
+    el.textContent = goalFormatted;
+  });
+
   document.querySelectorAll('.profile-pill').forEach(btn => {
     const isActive = btn.dataset.profile === appState.activeProfile;
     btn.classList.toggle('active', isActive);
     btn.classList.toggle('text-slate-600', !isActive);
     btn.classList.toggle('dark:text-slate-300', !isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
   });
 
+  let activeTabBtn = null;
   document.querySelectorAll('.tab-btn').forEach(btn => {
     const isActive = btn.dataset.tab === appState.activeTab;
     btn.classList.toggle('active', isActive);
     btn.classList.toggle('text-slate-600', !isActive);
     btn.classList.toggle('dark:text-slate-300', !isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    if (isActive) activeTabBtn = btn;
   });
+
+  if (activeTabBtn && lastScrolledTab !== appState.activeTab) {
+    lastScrolledTab = appState.activeTab;
+    if (typeof activeTabBtn.scrollIntoView === 'function') {
+      activeTabBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }
 
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('hidden', panel.id !== `tab-${appState.activeTab}`);
@@ -236,47 +331,47 @@ function renderSaldoTab(appState) {
   const goalProgress = snap.goal > 0 ? Math.min(100, Math.max(0, (snap.netBalance / snap.goal) * 100)) : 0;
 
   document.getElementById('saldoKpiGrid').innerHTML = `
-    <div class="card-surface p-4">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Receita Mensal</span>
-        <span class="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"><i data-lucide="arrow-down-left" class="w-4 h-4"></i></span>
+    <div class="card-surface p-3.5 sm:p-4">
+      <div class="flex items-center justify-between gap-1 mb-1.5">
+        <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Receita Mensal</span>
+        <span class="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0"><i data-lucide="arrow-down-left" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i></span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(snap.totalIncome)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Entradas de ${escapeHtml(appState.activeProfile)}</p>
+      <p class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums truncate">${formatBRL(snap.totalIncome)}</p>
+      <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">Entradas de ${escapeHtml(appState.activeProfile)}</p>
     </div>
 
-    <div class="card-surface p-4">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Comprometido (${formatMonthLabel(activeKey, false)})</span>
-        <span class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></span>
+    <div class="card-surface p-3.5 sm:p-4">
+      <div class="flex items-center justify-between gap-1 mb-1.5">
+        <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Saídas (${escapeHtml(activeMonthLabel)})</span>
+        <span class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0"><i data-lucide="arrow-up-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i></span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">${formatBRL(snap.totalOutflow)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${snap.totalIncome > 0 ? Math.round((snap.totalOutflow / snap.totalIncome) * 100) : 0}% da receita mensal</p>
+      <p class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums truncate">${formatBRL(snap.totalOutflow)}</p>
+      <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">${snap.totalIncome > 0 ? Math.round((snap.totalOutflow / snap.totalIncome) * 100) : 0}% da receita mensal</p>
     </div>
 
-    <div class="card-surface p-4 ${isPositive ? 'border-emerald-200 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/35' : 'border-rose-200 dark:border-rose-500/40 bg-rose-50/50 dark:bg-rose-950/35'}">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">Saldo Líquido (${formatMonthLabel(activeKey, false)})</span>
-        <span class="p-1.5 rounded-lg ${isPositive ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'}">
-          <i data-lucide="${isPositive ? 'trending-up' : 'alert-triangle'}" class="w-4 h-4"></i>
+    <div class="card-surface p-3.5 sm:p-4 ${isPositive ? 'border-emerald-200 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/35' : 'border-rose-200 dark:border-rose-500/40 bg-rose-50/50 dark:bg-rose-950/35'}">
+      <div class="flex items-center justify-between gap-1 mb-1.5">
+        <span class="text-[11px] sm:text-xs font-semibold truncate ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">Saldo (${escapeHtml(activeMonthLabel)})</span>
+        <span class="p-1.5 rounded-lg shrink-0 ${isPositive ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'}">
+          <i data-lucide="${isPositive ? 'trending-up' : 'alert-triangle'}" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
         </span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold ${isPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(snap.netBalance)}</p>
-      <p class="text-xs ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'} mt-1 font-medium">
-        ${meetsGoal ? 'No Verde! Sobra para investir.' : isPositive ? `Faltam ${formatBRL(snap.goal - snap.netBalance)} p/ meta.` : 'No Vermelho — ação imediata.'}
+      <p class="text-lg sm:text-2xl font-extrabold tabular-nums truncate ${isPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(snap.netBalance)}</p>
+      <p class="text-[11px] sm:text-xs ${isPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'} mt-1 font-medium truncate">
+        ${meetsGoal ? 'No Verde! Sobra p/ investir.' : isPositive ? `Faltam ${formatBRL(snap.goal - snap.netBalance)} p/ meta.` : 'No Vermelho — atenção.'}
       </p>
     </div>
 
-    <div class="card-surface p-4 border-teal-200 dark:border-teal-500/35 bg-gradient-to-br from-white to-teal-50/50 dark:from-slate-900 dark:to-teal-950/40">
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">Meta Conta Conjunta</span>
-        <span class="p-1.5 rounded-lg bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300"><i data-lucide="piggy-bank" class="w-4 h-4"></i></span>
+    <div class="card-surface p-3.5 sm:p-4 border-teal-200 dark:border-teal-500/35 bg-gradient-to-br from-white to-teal-50/50 dark:from-slate-900 dark:to-teal-950/40">
+      <div class="flex items-center justify-between gap-1 mb-1.5">
+        <span class="text-[11px] sm:text-xs font-semibold text-teal-800 dark:text-teal-300 truncate">Meta Conjunta</span>
+        <span class="p-1.5 rounded-lg bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 shrink-0"><i data-lucide="piggy-bank" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i></span>
       </div>
-      <p class="text-xl sm:text-2xl font-extrabold text-teal-800 dark:text-teal-300">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
+      <p class="text-lg sm:text-2xl font-extrabold text-teal-800 dark:text-teal-300 tabular-nums truncate">${formatBRL(snap.goal)}<span class="text-[11px] font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
       <div class="w-full bg-teal-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
         <div class="bg-teal-600 dark:bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${goalProgress.toFixed(0)}%"></div>
       </div>
-      <p class="text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium">${goalProgress.toFixed(0)}% da meta coberta neste mês</p>
+      <p class="text-[10px] sm:text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium truncate">${goalProgress.toFixed(0)}% da meta coberta</p>
     </div>
   `;
 
@@ -580,13 +675,13 @@ function renderSaldoTab(appState) {
 
   document.getElementById('projectionTableBody').innerHTML = proj.rows.map(r => `
     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-      <td class="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">${r.label}</td>
-      <td class="py-2.5 px-3 text-right text-slate-600 dark:text-slate-400">${formatBRL(r.income)}</td>
-      <td class="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 font-medium">${formatBRL(r.outflow)}</td>
-      <td class="py-2.5 px-3 text-right font-bold ${r.balance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(r.balance)}</td>
-      <td class="py-2.5 px-3 text-right font-semibold text-teal-700 dark:text-teal-400">${formatBRL(r.monthlyContribution)}</td>
-      <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">${formatBRL(r.accumulatedInvestment)}</td>
-      <td class="py-2.5 px-3 text-center">
+      <td class="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">${escapeHtml(r.label)}</td>
+      <td class="py-2.5 px-3 text-right text-slate-600 dark:text-slate-400 tabular-nums whitespace-nowrap">${formatBRL(r.income)}</td>
+      <td class="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 font-medium tabular-nums whitespace-nowrap">${formatBRL(r.outflow)}</td>
+      <td class="py-2.5 px-3 text-right font-bold tabular-nums whitespace-nowrap ${r.balance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatBRL(r.balance)}</td>
+      <td class="py-2.5 px-3 text-right font-semibold text-teal-700 dark:text-teal-400 tabular-nums whitespace-nowrap">${formatBRL(r.monthlyContribution)}</td>
+      <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100 tabular-nums whitespace-nowrap">${formatBRL(r.accumulatedInvestment)}</td>
+      <td class="py-2.5 px-3 text-center whitespace-nowrap">
         <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.isGreen ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : r.balance >= 0 ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'}">
           ${r.isGreen ? 'Verde' : r.balance >= 0 ? 'Positivo' : 'Vermelho'}
         </span>
@@ -625,9 +720,9 @@ function renderMetaTab(appState) {
             <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">Meta Mensal (${escapeHtml(appState.activeProfile)})</span>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-200">${escapeHtml(activeLabel)}</span>
           </div>
-          <p class="text-2xl font-extrabold text-teal-800 dark:text-teal-300 mt-1">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
+          <p class="text-2xl font-extrabold text-teal-800 dark:text-teal-300 mt-1 tabular-nums">${formatBRL(snap.goal)}<span class="text-xs font-medium text-teal-600 dark:text-teal-400">/mês</span></p>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
-            Depositado em ${escapeHtml(activeLabel)}: <strong class="text-teal-700 dark:text-teal-300">${formatBRL(depositedThisMonth)}</strong>
+            Depositado em ${escapeHtml(activeLabel)}: <strong class="text-teal-700 dark:text-teal-300 tabular-nums">${formatBRL(depositedThisMonth)}</strong>
           </p>
           <div class="w-full bg-teal-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
             <div class="bg-teal-600 dark:bg-teal-400 h-2 rounded-full transition-all duration-300" style="width: ${monthGoalPct.toFixed(0)}%"></div>
@@ -635,7 +730,7 @@ function renderMetaTab(appState) {
           <p class="text-[11px] text-teal-700 dark:text-teal-300 mt-1 font-medium">${monthGoalPct.toFixed(0)}% da meta depositada em ${escapeHtml(activeLabel)}</p>
         </div>
         <div class="flex items-center gap-1.5 pt-1">
-          <button type="button" data-action="add-joint-deposit" class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-600 dark:bg-teal-500 hover:bg-teal-700 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition cursor-pointer">
+          <button type="button" data-action="add-joint-deposit" class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-600 dark:bg-teal-500 hover:bg-teal-700 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition cursor-pointer">
             <i data-lucide="plus" class="w-3.5 h-3.5 pointer-events-none"></i>
             <span class="pointer-events-none">Depositar</span>
           </button>
@@ -833,12 +928,12 @@ function renderCardWatermark(theme) {
 
 function renderBankCardHtml(card, appState, activeKey, options = {}) {
   const safeActiveKey = clampMonthKey(activeKey || appState.activeMonth || getDefaultMonthKey());
-  const nextKey = shiftMonthKey(safeActiveKey, 1);
+  const nextKey = shiftMonthKeyRaw(safeActiveKey, 1);
   const activeLabel = formatMonthLabel(safeActiveKey, false);
   const nextLabel = formatMonthLabel(nextKey, false);
   const showMonthDiff = Boolean(options.showMonthDiff);
 
-  const u = computeCardUsage(card, appState.expenses, safeActiveKey);
+  const u = options.usage || computeCardUsage(card, appState.expenses, safeActiveKey);
   const diff = u.nextMonthCommitted - u.monthlyCommitted;
   const theme = typeof resolveCardTheme === 'function' ? resolveCardTheme(card) : {
     id: 'padrao', label: 'Cartão', mark: '', markClass: 'text-base font-extrabold', tier: 'crédito',
@@ -876,7 +971,7 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
     && card.name.trim().toLowerCase() !== theme.label.trim().toLowerCase();
 
   const diffPillHtml = showMonthDiff ? `
-    <span class="font-bold px-2 py-0.5 rounded-full shrink-0 ${
+    <span class="font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
       diff > 0
         ? 'bg-rose-500/90 text-white'
         : diff < 0
@@ -893,8 +988,8 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
       ${diffPillHtml}
     `
     : (card.safeLimit > 0 ? `
-      <span class="${textSub} truncate">Teto seguro: <strong class="${textMain}">${formatBRL(card.safeLimit)}/mês</strong></span>
-      <span class="font-bold px-2 py-0.5 rounded-full shrink-0 ${u.isOverSafe ? 'bg-amber-400 text-slate-950' : (isLight ? 'bg-slate-900/10 text-slate-900' : 'bg-white/20 text-white')}">
+      <span class="${textSub} truncate">Teto seguro: <strong class="${textMain} tabular-nums">${formatBRL(card.safeLimit)}/mês</strong></span>
+      <span class="font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${u.isOverSafe ? 'bg-amber-400 text-slate-950' : (isLight ? 'bg-slate-900/10 text-slate-900' : 'bg-white/20 text-white')}">
         ${u.isOverSafe ? `Passou ${formatBRL(Math.abs(u.remainingSafeLimit))}` : `Folga ${formatBRL(u.remainingSafeLimit)}`}
       </span>
     ` : `
@@ -903,7 +998,7 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
     `);
 
   return `
-    <div class="bank-card ${isLight ? 'bank-card-light' : ''} ${borderAlertCls} ${textMain} p-4 sm:p-5 flex flex-col justify-between gap-3.5" style="background: ${theme.gradient};">
+    <div class="bank-card ${isLight ? 'bank-card-light' : ''} ${borderAlertCls} ${textMain} p-3.5 sm:p-5 flex flex-col justify-between gap-3.5" style="background: ${theme.gradient};">
       ${renderCardWatermark(theme)}
       <div class="relative z-10 space-y-3">
         <!-- Topo do Cartão: Logo do Banco + Perfil + Ações -->
@@ -913,10 +1008,10 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border backdrop-blur-sm shrink-0 ${pillCls}">${escapeHtml(card.owner)}</span>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-action="edit-card" data-id="${escapeHtml(card.id)}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${actionBtnCls}" title="Editar cartão">
+            <button type="button" data-action="edit-card" data-id="${escapeHtml(card.id)}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${actionBtnCls}" title="Editar cartão">
               <i data-lucide="pencil" class="w-3.5 h-3.5 pointer-events-none"></i>
             </button>
-            <button type="button" data-action="delete-card" data-id="${escapeHtml(card.id)}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors ${actionBtnCls}" title="Excluir cartão">
+            <button type="button" data-action="delete-card" data-id="${escapeHtml(card.id)}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${actionBtnCls}" title="Excluir cartão">
               <i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i>
             </button>
           </div>
@@ -936,26 +1031,26 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
         </div>
 
         <!-- Métricas proporcionais -->
-        <div class="grid grid-cols-3 gap-2 text-xs">
-          <div class="rounded-xl px-2.5 py-2 border backdrop-blur-sm ${tileCls}">
+        <div class="grid grid-cols-3 gap-1.5 sm:gap-2 text-xs">
+          <div class="rounded-xl px-2 py-1.5 sm:px-2.5 sm:py-2 border backdrop-blur-sm min-w-0 ${tileCls}">
             <span class="${textSub} block text-[10px] truncate">Fatura ${escapeHtml(activeLabel)}</span>
-            <strong class="${textMain} text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.monthlyCommitted)}</strong>
+            <strong class="${textMain} text-[11px] sm:text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.monthlyCommitted)}</strong>
           </div>
-          <div class="rounded-xl px-2.5 py-2 border backdrop-blur-sm ${tileCls}">
+          <div class="rounded-xl px-2 py-1.5 sm:px-2.5 sm:py-2 border backdrop-blur-sm min-w-0 ${tileCls}">
             <span class="${textSub} block text-[10px] truncate">Próx. ${escapeHtml(nextLabel)}</span>
-            <strong class="${textMain} text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.nextMonthCommitted)}</strong>
+            <strong class="${textMain} text-[11px] sm:text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.nextMonthCommitted)}</strong>
           </div>
-          <div class="rounded-xl px-2.5 py-2 border backdrop-blur-sm ${tileCls}">
+          <div class="rounded-xl px-2 py-1.5 sm:px-2.5 sm:py-2 border backdrop-blur-sm min-w-0 ${tileCls}">
             <span class="${textSub} block text-[10px] truncate">Limite livre</span>
-            <strong class="${freeValCls} text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.remainingBankLimit)}</strong>
+            <strong class="${freeValCls} text-[11px] sm:text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.remainingBankLimit)}</strong>
           </div>
         </div>
 
         <!-- Barra de Uso do Limite -->
         <div>
           <div class="flex items-center justify-between gap-2 text-[11px] mb-1">
-            <span class="${textSub} truncate">Limite <strong class="${textMain}">${formatBRL(card.bankLimit)}</strong>${card.closingDay ? ` &bull; Fecha dia ${card.closingDay}` : ''}</span>
-            <span class="${u.isOverBank ? (isLight ? 'text-rose-700 font-extrabold' : 'text-rose-200 font-extrabold') : `${textMain} font-bold`} shrink-0">${u.bankLimitPct.toFixed(0)}%</span>
+            <span class="${textSub} truncate">Limite <strong class="${textMain} tabular-nums">${formatBRL(card.bankLimit)}</strong>${card.closingDay ? ` &bull; Fecha dia ${card.closingDay}` : ''}</span>
+            <span class="${u.isOverBank ? (isLight ? 'text-rose-700 font-extrabold' : 'text-rose-200 font-extrabold') : `${textMain} font-bold`} shrink-0 tabular-nums">${u.bankLimitPct.toFixed(0)}%</span>
           </div>
           <div class="w-full h-1.5 ${trackCls} rounded-full overflow-hidden">
             <div class="h-1.5 rounded-full transition-all duration-300 ${barCls}" style="width: ${u.bankLimitPct}%"></div>
@@ -970,28 +1065,14 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
   `;
 }
 
-function renderDespesasTab(appState) {
+function renderExpenseListOnly(appState) {
   const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
-  const nextKey = shiftMonthKey(activeKey, 1);
+  const nextKey = shiftMonthKeyRaw(activeKey, 1);
   const activeLabel = formatMonthLabel(activeKey, false);
   const nextLabel = formatMonthLabel(nextKey, false);
+  const { expenses } = getFilteredData(appState);
 
-  const { expenses, cards } = getFilteredData(appState);
-
-  // 1. Cartões do Casal (com Fatura do Mês + Próxima Fatura)
-  const cardsContainer = document.getElementById('cardsGrid');
-  const totalBankLimit = cards.reduce((a, c) => a + c.bankLimit, 0);
-  const totalCardsBadge = document.getElementById('cardsTotalLimitBadge');
-  if (totalCardsBadge) totalCardsBadge.textContent = `Limite total: ${formatBRL(totalBankLimit)}`;
-
-  if (cards.length === 0) {
-    cardsContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 md:col-span-3">Nenhum cartão cadastrado para ${escapeHtml(appState.activeProfile)}.</p>`;
-  } else {
-    cardsContainer.innerHTML = cards.map(card => renderBankCardHtml(card, appState, activeKey)).join('');
-  }
-
-  // 3. Despesas & Dívidas Mensais
-  const catFilter = appState.expenseCategoryFilter;
+  const catFilter = appState.expenseCategoryFilter || 'all';
   const payFilter = appState.expensePaymentFilter || 'all';
   const rawSearch = (appState.expenseSearch || '').trim();
   const normSearch = rawSearch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1004,6 +1085,12 @@ function renderDespesasTab(appState) {
   if (clearSearchBtn) {
     clearSearchBtn.classList.toggle('hidden', rawSearch.length === 0);
   }
+  const catSel = document.getElementById('expenseCategoryFilter');
+  if (catSel && catSel.value !== catFilter) catSel.value = catFilter;
+  const paySel = document.getElementById('expensePaymentFilter');
+  if (paySel && paySel.value !== payFilter) paySel.value = payFilter;
+
+  const cardsById = new Map((appState.cards || []).map(c => [c.id, c]));
 
   const filteredExp = expenses.filter(e => {
     if (Array.isArray(e.excludedMonths) && e.excludedMonths.includes(activeKey)) return false;
@@ -1012,9 +1099,7 @@ function renderDespesasTab(appState) {
     const okPay = payFilter === 'all' || (e.paymentMethod || 'Pix') === payFilter;
     if (!okCat || !okPay) return false;
     if (normSearch) {
-      const cardObj = e.paymentMethod === 'Cartão' && e.cardId
-        ? (appState.cards || []).find(c => c.id === e.cardId)
-        : null;
+      const cardObj = e.paymentMethod === 'Cartão' && e.cardId ? cardsById.get(e.cardId) : null;
       const haystack = [e.name, e.owner, e.category, e.paymentMethod, cardObj?.name || '']
         .join(' ')
         .toLowerCase()
@@ -1026,126 +1111,150 @@ function renderDespesasTab(appState) {
   });
 
   const expContainer = document.getElementById('expenseList');
+  if (!expContainer) return;
+
   if (filteredExp.length === 0) {
     expContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">Nenhuma despesa encontrada com esses filtros para ${escapeHtml(appState.activeProfile)}.</p>`;
-  } else {
-    const payBadgeStyle = {
-      'Cartão': 'bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30',
-      'Pix': 'bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30',
-      'Boleto': 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30'
-    };
+    return;
+  }
 
-    expContainer.innerHTML = filteredExp.map(exp => {
-      const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
-      const isDebtEnded = Boolean(exp.isDebt && debtStatus.isPaidOff);
-      const isDebtFuture = Boolean(exp.isDebt && debtStatus.isBeforeStart);
-      const isPaidThisMonth = Array.isArray(exp.paidMonths) && exp.paidMonths.includes(activeKey);
-      const curVal = getExpenseAmountForMonth(exp, activeKey);
-      const nextVal = getExpenseAmountForMonth(exp, nextKey);
-      const isSingleMonth = !exp.isDebt && exp.startMonth && exp.endMonth && exp.startMonth === exp.endMonth;
-      const hasDiffNext = !isDebtEnded && !isSingleMonth && Math.abs(nextVal - curVal) >= 0.01;
-      const isOver = !exp.isDebt && exp.limit > 0 && curVal > exp.limit;
-      const pct = (!exp.isDebt && exp.limit > 0) ? Math.min(100, (curVal / exp.limit) * 100) : 0;
-      const debtInfo = exp.isDebt ? computeExpenseInterestIof(exp, activeKey) : null;
-      const method = exp.paymentMethod || 'Pix';
-      const cardObj = method === 'Cartão' && exp.cardId
-        ? (appState.cards || []).find(c => c.id === exp.cardId)
-        : null;
-      const methodLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
+  const payBadgeStyle = {
+    'Cartão': 'bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30',
+    'Pix': 'bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30',
+    'Boleto': 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30'
+  };
 
-      const cardStyle = isPaidThisMonth || isDebtEnded
-        ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/45 dark:bg-emerald-950/20'
-        : isDebtFuture
-        ? 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 opacity-75'
-        : isOver
-        ? 'border-rose-300 dark:border-rose-500/45 bg-rose-50/40 dark:bg-rose-950/25'
-        : exp.isDebt
-        ? 'border-amber-200 dark:border-amber-500/35 bg-amber-50/30 dark:bg-amber-950/15'
-        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60';
+  expContainer.innerHTML = filteredExp.map(exp => {
+    const safeId = escapeHtml(exp.id);
+    const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
+    const isDebtEnded = Boolean(exp.isDebt && debtStatus.isPaidOff);
+    const isDebtFuture = Boolean(exp.isDebt && debtStatus.isBeforeStart);
+    const isPaidThisMonth = Array.isArray(exp.paidMonths) && exp.paidMonths.includes(activeKey);
+    const curVal = getExpenseAmountForMonth(exp, activeKey);
+    const nextVal = getExpenseAmountForMonth(exp, nextKey);
+    const isSingleMonth = !exp.isDebt && exp.startMonth && exp.endMonth && exp.startMonth === exp.endMonth;
+    const hasDiffNext = !isDebtEnded && !isSingleMonth && Math.abs(nextVal - curVal) >= 0.01;
+    const isOver = !exp.isDebt && exp.limit > 0 && curVal > exp.limit;
+    const pct = (!exp.isDebt && exp.limit > 0) ? Math.min(100, (curVal / exp.limit) * 100) : 0;
+    const debtInfo = exp.isDebt ? computeExpenseInterestIof(exp, activeKey) : null;
+    const method = exp.paymentMethod || 'Pix';
+    const cardObj = method === 'Cartão' && exp.cardId ? cardsById.get(exp.cardId) : null;
+    const methodLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
 
-      return `
-        <div class="p-4 rounded-xl border ${cardStyle} flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors">
-          <div class="flex-1 min-w-0 space-y-1.5">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-sm font-bold ${(isPaidThisMonth || isDebtEnded) ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(exp.name)}</span>
-              ${isPaidThisMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PAGO ✓</span>` : ''}
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(exp.owner)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
-              <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${cardObj && typeof resolveCardTheme === 'function' ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${resolveCardTheme(cardObj).dotColor};"></span>` : ''}${escapeHtml(methodLabel)}</span>
-              ${isDebtEnded ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">ENCERRADA EM ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>` : ''}
-              ${isSingleMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Somente ${escapeHtml(activeLabel)}</span>` : ''}
-              ${isDebtFuture ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">INICIA EM ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</span>` : ''}
-              ${hasDiffNext ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35">Próx. ${escapeHtml(nextLabel)}: ${formatBRL(nextVal)}</span>` : ''}
-              ${isOver && !isPaidThisMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(curVal - exp.limit)})</span>` : ''}
-              ${exp.isDebt && debtStatus.isActive && debtStatus.remainingAtMonth <= 2 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
-            </div>
+    const cardStyle = isPaidThisMonth || isDebtEnded
+      ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/45 dark:bg-emerald-950/20'
+      : isDebtFuture
+      ? 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 opacity-75'
+      : isOver
+      ? 'border-rose-300 dark:border-rose-500/45 bg-rose-50/40 dark:bg-rose-950/25'
+      : exp.isDebt
+      ? 'border-amber-200 dark:border-amber-500/35 bg-amber-50/30 dark:bg-amber-950/15'
+      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60';
 
-            ${exp.isDebt ? (isDebtEnded ? `
-              <div class="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                Dívida quitada após ${exp.remainingMonths}x (${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))} a ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}). Não soma mais em ${escapeHtml(activeLabel)}.
-              </div>
-            ` : isDebtFuture ? `
-              <div class="text-xs text-slate-500 dark:text-slate-400">
-                Programada para iniciar em <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</strong> (${exp.remainingMonths}x). Não soma em ${escapeHtml(activeLabel)}.
-              </div>
-            ` : `
-              <div class="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>Restam em ${escapeHtml(activeLabel)}: <strong class="text-slate-900 dark:text-slate-200">${debtStatus.remainingAtMonth}x</strong> (encerra ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))})</span>
-                <span>Juros: <strong class="text-slate-900 dark:text-slate-200">${exp.interestRate}% a.m.</strong></span>
-                <span>IOF: <strong class="text-slate-900 dark:text-slate-200">${exp.hasIof ? formatBRL(debtInfo.totalIof) : 'Isento'}</strong></span>
-                <span>Encargos totais est.: <strong class="text-rose-700 dark:text-rose-400">${formatBRL(debtInfo.totalInterest + debtInfo.totalIof)}</strong></span>
-              </div>
-            `) : exp.limit > 0 ? `
-              <div class="max-w-md space-y-1">
-                <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>Teto recomendado: <strong class="text-slate-800 dark:text-slate-200">${formatBRL(exp.limit)}</strong></span>
-                  <span class="${isOver ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'}">${Math.round((curVal / exp.limit) * 100)}% do limite</span>
-                </div>
-                <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div class="h-1.5 rounded-full ${isOver ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
-                </div>
-              </div>
-            ` : ''}
+    return `
+      <div class="p-3.5 sm:p-4 rounded-xl border ${cardStyle} flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors">
+        <div class="flex-1 min-w-0 space-y-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-sm font-bold ${(isPaidThisMonth || isDebtEnded) ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}">${escapeHtml(exp.name)}</span>
+            ${isPaidThisMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PAGO ✓</span>` : ''}
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(exp.owner)}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${exp.category === 'Dívida' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : exp.category === 'Fixa' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">${escapeHtml(exp.category)}</span>
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full ${payBadgeStyle[method] || payBadgeStyle['Pix']}">${cardObj && typeof resolveCardTheme === 'function' ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${resolveCardTheme(cardObj).dotColor};"></span>` : ''}${escapeHtml(methodLabel)}</span>
+            ${isDebtEnded ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">ENCERRADA EM ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}</span>` : ''}
+            ${isSingleMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Somente ${escapeHtml(activeLabel)}</span>` : ''}
+            ${isDebtFuture ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">INICIA EM ${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</span>` : ''}
+            ${hasDiffNext ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/25 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-500/35">Próx. ${escapeHtml(nextLabel)}: ${formatBRL(nextVal)}</span>` : ''}
+            ${isOver && !isPaidThisMonth ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 dark:bg-rose-500 text-white">ACIMA DO LIMITE (+${formatBRL(curVal - exp.limit)})</span>` : ''}
+            ${exp.isDebt && debtStatus.isActive && debtStatus.remainingAtMonth <= 2 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">PERTO DE QUITAR</span>` : ''}
           </div>
 
-          <div class="flex items-center justify-between lg:justify-end gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800/80">
-            <div class="text-left lg:text-right">
-              <p class="text-base font-extrabold tabular-nums ${(isPaidThisMonth || isDebtEnded) ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
+          ${exp.isDebt ? (isDebtEnded ? `
+            <div class="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+              Dívida quitada após ${exp.remainingMonths}x (${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))} a ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))}). Não soma mais em ${escapeHtml(activeLabel)}.
             </div>
-            <div class="flex items-center gap-1.5 flex-wrap justify-end">
-              <button type="button" data-action="toggle-expense-paid" data-id="${escapeHtml(exp.id)}" class="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap cursor-pointer select-none ${
-                isPaidThisMonth
-                  ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-emerald-600 dark:border-emerald-500 shadow-xs'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300'
-              }" title="${isPaidThisMonth ? `Desmarcar pago em ${escapeHtml(activeLabel)}` : `Marcar como pago em ${escapeHtml(activeLabel)}`}">
-                <i data-lucide="check" class="w-3.5 h-3.5 pointer-events-none"></i>
-                <span class="pointer-events-none">${isPaidThisMonth ? 'Pago' : 'Pagar'}</span>
-              </button>
-              <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="h-8 px-2.5 inline-flex items-center rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/30 transition whitespace-nowrap" title="Definir valor de outro mês / próxima fatura">
-                Próx. Fatura
-              </button>
-              ${exp.isDebt && debtStatus.isActive ? `
-                <button type="button" data-action="pay-expense-debt" data-id="${exp.id}" class="h-8 px-2.5 inline-flex items-center rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-200 dark:border-emerald-500/30 transition whitespace-nowrap" title="Registrar 1 parcela paga">
-                  -1 Parc.
-                </button>
-              ` : ''}
-              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition" title="Editar">
-                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              </button>
-              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition" title="Excluir">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
+          ` : isDebtFuture ? `
+            <div class="text-xs text-slate-500 dark:text-slate-400">
+              Programada para iniciar em <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(formatMonthLabel(debtStatus.startMonth, false))}</strong> (${exp.remainingMonths}x). Não soma em ${escapeHtml(activeLabel)}.
             </div>
+          ` : `
+            <div class="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>Restam em ${escapeHtml(activeLabel)}: <strong class="text-slate-900 dark:text-slate-200">${debtStatus.remainingAtMonth}x</strong> (encerra ${escapeHtml(formatMonthLabel(debtStatus.endMonth, false))})</span>
+              <span>Juros: <strong class="text-slate-900 dark:text-slate-200">${exp.interestRate}% a.m.</strong></span>
+              <span>IOF: <strong class="text-slate-900 dark:text-slate-200">${exp.hasIof ? formatBRL(debtInfo.totalIof) : 'Isento'}</strong></span>
+              <span>Encargos est.: <strong class="text-rose-700 dark:text-rose-400">${formatBRL(debtInfo.totalInterest + debtInfo.totalIof)}</strong></span>
+            </div>
+          `) : exp.limit > 0 ? `
+            <div class="max-w-md space-y-1">
+              <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <span>Teto recomendado: <strong class="text-slate-800 dark:text-slate-200 tabular-nums">${formatBRL(exp.limit)}</strong></span>
+                <span class="${isOver ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'}">${Math.round((curVal / exp.limit) * 100)}% do limite</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-1.5 rounded-full ${isOver ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2.5 sm:gap-3 shrink-0 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800/80">
+          <div class="text-left lg:text-right">
+            <p class="text-base font-extrabold tabular-nums ${(isPaidThisMonth || isDebtEnded) ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}">${formatBRL(curVal)}<span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">/${escapeHtml(activeLabel)}</span></p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap sm:justify-end">
+            <button type="button" data-action="toggle-expense-paid" data-id="${safeId}" class="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap cursor-pointer select-none ${
+              isPaidThisMonth
+                ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-emerald-600 dark:border-emerald-500 shadow-sm'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300'
+            }" title="${isPaidThisMonth ? `Desmarcar pago em ${escapeHtml(activeLabel)}` : `Marcar como pago em ${escapeHtml(activeLabel)}`}">
+              <i data-lucide="check" class="w-3.5 h-3.5 pointer-events-none"></i>
+              <span class="pointer-events-none">${isPaidThisMonth ? 'Pago' : 'Pagar'}</span>
+            </button>
+            <button type="button" data-action="edit-next-invoice" data-id="${safeId}" class="h-8 px-2.5 inline-flex items-center rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/30 transition whitespace-nowrap cursor-pointer" title="Definir valor de outro mês / próxima fatura">
+              Próx. Fatura
+            </button>
+            ${exp.isDebt && debtStatus.isActive ? `
+              <button type="button" data-action="pay-expense-debt" data-id="${safeId}" class="h-8 px-2.5 inline-flex items-center rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-200 dark:border-emerald-500/30 transition whitespace-nowrap cursor-pointer" title="Registrar 1 parcela paga">
+                -1 Parc.
+              </button>
+            ` : ''}
+            <button type="button" data-action="edit-expense" data-id="${safeId}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition cursor-pointer" title="Editar">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" data-action="delete-expense" data-id="${safeId}" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition cursor-pointer" title="Excluir">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
           </div>
         </div>
-      `;
-    }).join('');
+      </div>
+    `;
+  }).join('');
+}
+
+function renderDespesasTab(appState) {
+  const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
+  const { cards } = getFilteredData(appState);
+
+  // 1. Cartões do Casal (com Fatura do Mês + Próxima Fatura)
+  const cardsContainer = document.getElementById('cardsGrid');
+  const totalBankLimit = cards.reduce((a, c) => a + c.bankLimit, 0);
+  const totalCardsBadge = document.getElementById('cardsTotalLimitBadge');
+  if (totalCardsBadge) totalCardsBadge.textContent = `Limite total: ${formatBRL(totalBankLimit)}`;
+
+  if (cardsContainer) {
+    if (cards.length === 0) {
+      cardsContainer.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 md:col-span-3">Nenhum cartão cadastrado para ${escapeHtml(appState.activeProfile)}.</p>`;
+    } else {
+      cardsContainer.innerHTML = cards.map(card => renderBankCardHtml(card, appState, activeKey)).join('');
+    }
   }
+
+  // 2. Despesas & Dívidas Mensais
+  renderExpenseListOnly(appState);
 }
 
 function renderMesTab(appState) {
   const activeKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
-  const nextKey = shiftMonthKey(activeKey, 1);
+  const nextKey = shiftMonthKeyRaw(activeKey, 1);
   const activeLabel = formatMonthLabel(activeKey, false);
   const nextLabel = formatMonthLabel(nextKey, false);
 
@@ -1155,11 +1264,11 @@ function renderMesTab(appState) {
   // Pílulas rápidas de meses
   const pillsEl = document.getElementById('mesQuickPills');
   if (pillsEl) {
-    const keys = getAvailableMonthKeys(activeKey).slice(0, 12);
+    const keys = getAvailableMonthKeys();
     pillsEl.innerHTML = keys.map(mk => {
       const isCur = mk === activeKey;
       return `
-        <button type="button" data-select-month="${mk}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
+        <button type="button" data-select-month="${mk}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border shrink-0 cursor-pointer ${
           isCur
             ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
             : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-400'
@@ -1174,36 +1283,37 @@ function renderMesTab(appState) {
   const snapNext = computeSnapshot(appState, nextKey);
   const { expenses, cards } = getFilteredData(appState);
 
-  const curCardsTotal = cards.reduce((sum, c) => sum + computeCardUsage(c, appState.expenses, activeKey).monthlyCommitted, 0);
-  const nextCardsTotal = cards.reduce((sum, c) => sum + computeCardUsage(c, appState.expenses, activeKey).nextMonthCommitted, 0);
+  const cardUsages = cards.map(c => ({ card: c, usage: computeCardUsage(c, appState.expenses, activeKey) }));
+  const curCardsTotal = cardUsages.reduce((sum, item) => sum + item.usage.monthlyCommitted, 0);
+  const nextCardsTotal = cardUsages.reduce((sum, item) => sum + item.usage.nextMonthCommitted, 0);
   const diffTotal = snapNext.totalOutflow - snapCur.totalOutflow;
 
   const kpiEl = document.getElementById('mesKpiGrid');
   if (kpiEl) {
     kpiEl.innerHTML = `
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saídas em ${escapeHtml(activeLabel)}</span>
-        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(snapCur.totalOutflow)}</p>
-        <p class="text-xs ${snapCur.netBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5 font-semibold">
+      <div class="card-surface p-3.5 sm:p-4">
+        <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 block truncate">Saídas em ${escapeHtml(activeLabel)}</span>
+        <p class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums truncate">${formatBRL(snapCur.totalOutflow)}</p>
+        <p class="text-[11px] sm:text-xs ${snapCur.netBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5 font-semibold tabular-nums truncate">
           Saldo: ${formatBRL(snapCur.netBalance)}
         </p>
       </div>
-      <div class="card-surface p-4 border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/25">
-        <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Próx. Mês (${escapeHtml(nextLabel)})</span>
-        <p class="text-xl font-extrabold text-indigo-900 dark:text-indigo-200 mt-1">${formatBRL(snapNext.totalOutflow)}</p>
-        <p class="text-xs ${diffTotal > 0 ? 'text-rose-600 dark:text-rose-400' : diffTotal < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'} mt-0.5 font-semibold">
-          ${diffTotal > 0 ? `+${formatBRL(diffTotal)} vs. ${activeLabel}` : diffTotal < 0 ? `${formatBRL(diffTotal)} vs. ${activeLabel}` : 'Mesmo valor'}
+      <div class="card-surface p-3.5 sm:p-4 border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/25">
+        <span class="text-[11px] sm:text-xs font-semibold text-indigo-700 dark:text-indigo-300 block truncate">Próx. Mês (${escapeHtml(nextLabel)})</span>
+        <p class="text-lg sm:text-xl font-extrabold text-indigo-900 dark:text-indigo-200 mt-1 tabular-nums truncate">${formatBRL(snapNext.totalOutflow)}</p>
+        <p class="text-[11px] sm:text-xs ${diffTotal > 0 ? 'text-rose-600 dark:text-rose-400' : diffTotal < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'} mt-0.5 font-semibold tabular-nums truncate">
+          ${diffTotal > 0 ? `+${formatBRL(diffTotal)} vs. ${escapeHtml(activeLabel)}` : diffTotal < 0 ? `${formatBRL(diffTotal)} vs. ${escapeHtml(activeLabel)}` : 'Mesmo valor'}
         </p>
       </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-purple-700 dark:text-purple-300">Faturas Cartões (${escapeHtml(activeLabel)})</span>
-        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(curCardsTotal)}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Próx. ${escapeHtml(nextLabel)}: <strong class="text-indigo-700 dark:text-indigo-300">${formatBRL(nextCardsTotal)}</strong></p>
+      <div class="card-surface p-3.5 sm:p-4">
+        <span class="text-[11px] sm:text-xs font-semibold text-purple-700 dark:text-purple-300 block truncate">Faturas Cartões (${escapeHtml(activeLabel)})</span>
+        <p class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums truncate">${formatBRL(curCardsTotal)}</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Próx. ${escapeHtml(nextLabel)}: <strong class="text-indigo-700 dark:text-indigo-300 tabular-nums">${formatBRL(nextCardsTotal)}</strong></p>
       </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saldo Previsto (${escapeHtml(nextLabel)})</span>
-        <p class="text-xl font-extrabold ${snapNext.netBalance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-1">${formatBRL(snapNext.netBalance)}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Receita: ${formatBRL(snapNext.totalIncome)}</p>
+      <div class="card-surface p-3.5 sm:p-4">
+        <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 block truncate">Saldo Previsto (${escapeHtml(nextLabel)})</span>
+        <p class="text-lg sm:text-xl font-extrabold tabular-nums truncate ${snapNext.netBalance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-1">${formatBRL(snapNext.netBalance)}</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums truncate">Receita: ${formatBRL(snapNext.totalIncome)}</p>
       </div>
     `;
   }
@@ -1211,11 +1321,11 @@ function renderMesTab(appState) {
   // Comparativo Cartões (mesmo visual de cartão bancário da aba Despesas Casal)
   const cardsCompEl = document.getElementById('mesCardsComparison');
   if (cardsCompEl) {
-    if (cards.length === 0) {
+    if (cardUsages.length === 0) {
       cardsCompEl.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400 md:col-span-3">Nenhum cartão cadastrado neste perfil.</p>`;
     } else {
-      cardsCompEl.innerHTML = cards.map(card =>
-        renderBankCardHtml(card, appState, activeKey, { showMonthDiff: true })
+      cardsCompEl.innerHTML = cardUsages.map(({ card, usage }) =>
+        renderBankCardHtml(card, appState, activeKey, { showMonthDiff: true, usage })
       ).join('');
     }
   }
@@ -1228,6 +1338,7 @@ function renderMesTab(appState) {
   // Tabela de despesas/faturas por mês
   const tableEl = document.getElementById('mesExpensesTable');
   if (tableEl) {
+    const cardsById = new Map((appState.cards || []).map(c => [c.id, c]));
     const visibleMesExpenses = expenses.filter(exp =>
       isExpenseActiveInMonth(exp, activeKey) || isExpenseActiveInMonth(exp, nextKey)
     );
@@ -1235,21 +1346,20 @@ function renderMesTab(appState) {
       tableEl.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma despesa ativa neste mês ou no próximo.</td></tr>`;
     } else {
       tableEl.innerHTML = visibleMesExpenses.map(exp => {
+        const safeId = escapeHtml(exp.id);
         const debtStatus = exp.isDebt ? getDebtStatusForMonth(exp, activeKey) : null;
         const curVal = getExpenseAmountForMonth(exp, activeKey);
         const nextVal = getExpenseAmountForMonth(exp, nextKey);
         const diff = nextVal - curVal;
         const method = exp.paymentMethod || 'Pix';
-        const cardObj = method === 'Cartão' && exp.cardId
-          ? (appState.cards || []).find(c => c.id === exp.cardId)
-          : null;
+        const cardObj = method === 'Cartão' && exp.cardId ? cardsById.get(exp.cardId) : null;
         const payLabel = cardObj ? `Cartão • ${cardObj.name}` : method;
 
         return `
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
             <td class="py-2.5 px-3">
               <div class="font-bold text-slate-900 dark:text-slate-100">${escapeHtml(exp.name)}</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                 ${escapeHtml(exp.owner)} &bull; ${escapeHtml(exp.category)}${
                   exp.isDebt
                     ? (debtStatus.isPaidOff
@@ -1261,20 +1371,20 @@ function renderMesTab(appState) {
                 }
               </div>
             </td>
-            <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">${escapeHtml(payLabel)}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">${formatBRL(curVal)}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-indigo-700 dark:text-indigo-300">${formatBRL(nextVal)}</td>
-            <td class="py-2.5 px-3 text-right font-semibold ${diff > 0 ? 'text-rose-600 dark:text-rose-400' : diff < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">
+            <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">${escapeHtml(payLabel)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100 tabular-nums whitespace-nowrap">${formatBRL(curVal)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-indigo-700 dark:text-indigo-300 tabular-nums whitespace-nowrap">${formatBRL(nextVal)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold tabular-nums whitespace-nowrap ${diff > 0 ? 'text-rose-600 dark:text-rose-400' : diff < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">
               ${diff > 0 ? `+${formatBRL(diff)}` : diff < 0 ? formatBRL(diff) : '—'}
             </td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap">
-              <button type="button" data-action="edit-next-invoice" data-id="${exp.id}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition">
+              <button type="button" data-action="edit-next-invoice" data-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition cursor-pointer">
                 Próx. Fatura
               </button>
-              <button type="button" data-action="edit-expense" data-id="${exp.id}" class="ml-1 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle" title="Editar despesa">
+              <button type="button" data-action="edit-expense" data-id="${safeId}" class="ml-1 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle cursor-pointer" title="Editar despesa">
                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
               </button>
-              <button type="button" data-action="delete-expense" data-id="${exp.id}" class="ml-0.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle" title="Excluir despesa">
+              <button type="button" data-action="delete-expense" data-id="${safeId}" class="ml-0.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex align-middle cursor-pointer" title="Excluir despesa">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </td>
@@ -1435,20 +1545,20 @@ function renderComprasTab(appState) {
             </span>
             <div class="flex items-center gap-1.5 flex-wrap">
               ${isDone ? `
-                <button type="button" data-action="toggle-purchase-done" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer" title="${hasLinkedExpense ? 'Volta para pendentes e remove o lançamento das despesas' : 'Voltar para pendentes'}">
+                <button type="button" data-action="toggle-purchase-done" data-id="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer" title="${hasLinkedExpense ? 'Volta para pendentes e remove o lançamento das despesas' : 'Voltar para pendentes'}">
                   Desmarcar
                 </button>
               ` : `
                 ${missing > 0 ? `
-                  <button type="button" data-action="deposit-purchase" data-id="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition cursor-pointer">
+                  <button type="button" data-action="deposit-purchase" data-id="${escapeHtml(p.id)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition cursor-pointer">
                     + R$ 100
                   </button>
                 ` : ''}
-                <button type="button" data-action="buy-purchase-card" data-id="${p.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 dark:bg-purple-500 hover:bg-purple-700 dark:hover:bg-purple-400 text-white text-xs font-bold shadow-xs transition cursor-pointer" title="Comprar no cartão e lançar parcelas automaticamente nas Despesas">
+                <button type="button" data-action="buy-purchase-card" data-id="${escapeHtml(p.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 dark:bg-purple-500 hover:bg-purple-700 dark:hover:bg-purple-400 text-white text-xs font-bold shadow-sm transition cursor-pointer" title="Comprar no cartão e lançar parcelas automaticamente nas Despesas">
                   <i data-lucide="credit-card" class="w-3.5 h-3.5 pointer-events-none"></i>
                   <span class="pointer-events-none">Cartão</span>
                 </button>
-                <button type="button" data-action="toggle-purchase-done" data-id="${p.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition cursor-pointer" title="Marcar como comprada à vista">
+                <button type="button" data-action="toggle-purchase-done" data-id="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition cursor-pointer" title="Marcar como comprada à vista">
                   ✓ Comprada
                 </button>
               `}
@@ -1462,12 +1572,15 @@ function renderComprasTab(appState) {
 
 function renderNegociacoesTab(appState) {
   const { negotiations } = getFilteredData(appState);
+  const goalVal = appState.activeProfile === 'Casal'
+    ? (Number(appState.settings?.investmentGoal) || 250)
+    : Math.round((Number(appState.settings?.investmentGoal) || 250) / 2);
 
   document.querySelectorAll('.strategy-btn').forEach(btn => {
     const active = btn.dataset.strategy === appState.settings.strategy;
     btn.className = active
-      ? 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950'
-      : 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      ? 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 cursor-pointer'
+      : 'strategy-btn px-2.5 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer';
   });
 
   const enriched = negotiations.map(n => ({ neg: n, m: computeNegotiationMetrics(n) }));
@@ -1484,27 +1597,29 @@ function renderNegociacoesTab(appState) {
   const totalRemaining = enriched.reduce((a, x) => a + x.m.remainingBalance, 0);
   const totalIofAndInterest = enriched.reduce((a, x) => a + x.m.totalExtraCost, 0);
   const totalDiscount = Math.max(0, totalOriginal - totalNegotiated);
+  const activeEnriched = enriched.filter(x => !x.m.isPaidOff);
+  const activeMonthlySum = activeEnriched.reduce((a, x) => a + x.m.installment, 0);
 
   document.getElementById('serasaKpiGrid').innerHTML = `
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Dívida Original Serasa</span>
-      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(totalOriginal)}</p>
-      <p class="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">Desconto obtido: ${formatBRL(totalDiscount)}</p>
+    <div class="card-surface p-3.5 sm:p-4">
+      <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 block truncate">Dívida Original</span>
+      <p class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums truncate">${formatBRL(totalOriginal)}</p>
+      <p class="text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-0.5 truncate">Desconto: ${formatBRL(totalDiscount)}</p>
     </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saldo Restante a Pagar</span>
-      <p class="text-xl font-extrabold text-rose-700 dark:text-rose-400 mt-1">${formatBRL(totalRemaining)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Incluindo juros e IOF</p>
+    <div class="card-surface p-3.5 sm:p-4">
+      <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 block truncate">Saldo Restante</span>
+      <p class="text-lg sm:text-xl font-extrabold text-rose-700 dark:text-rose-400 mt-1 tabular-nums truncate">${formatBRL(totalRemaining)}</p>
+      <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Incluindo juros e IOF</p>
     </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total de Juros + IOF</span>
-      <p class="text-xl font-extrabold text-amber-700 dark:text-amber-400 mt-1">${formatBRL(totalIofAndInterest)}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Custo do parcelamento</p>
+    <div class="card-surface p-3.5 sm:p-4">
+      <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 block truncate">Juros + IOF</span>
+      <p class="text-lg sm:text-xl font-extrabold text-amber-700 dark:text-amber-400 mt-1 tabular-nums truncate">${formatBRL(totalIofAndInterest)}</p>
+      <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Custo do parcelamento</p>
     </div>
-    <div class="card-surface p-4">
-      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Parcela Mensal Serasa</span>
-      <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${formatBRL(enriched.filter(x => !x.m.isPaidOff).reduce((a, x) => a + x.m.installment, 0))}</p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${enriched.filter(x => !x.m.isPaidOff).length} acordos ativos</p>
+    <div class="card-surface p-3.5 sm:p-4">
+      <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 block truncate">Parcela Mensal</span>
+      <p class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums truncate">${formatBRL(activeMonthlySum)}</p>
+      <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${activeEnriched.length} acordo${activeEnriched.length === 1 ? '' : 's'} ativo${activeEnriched.length === 1 ? '' : 's'}</p>
     </div>
   `;
 
@@ -1512,13 +1627,15 @@ function renderNegociacoesTab(appState) {
   if (enriched.length === 0) {
     list.innerHTML = `<div class="card-surface p-6 text-center text-sm text-slate-500 dark:text-slate-400">Nenhuma negociação do Serasa cadastrada para ${escapeHtml(appState.activeProfile)}.</div>`;
   } else {
-    list.innerHTML = enriched.map(({ neg, m }, idx) => `
-      <div class="card-surface p-5 ${m.isPaidOff ? 'bg-emerald-50/40 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-500/35' : m.isNearPayoff ? 'border-amber-300 dark:border-amber-500/45 bg-amber-50/40 dark:bg-amber-950/20' : ''}">
+    list.innerHTML = enriched.map(({ neg, m }, idx) => {
+      const safeId = escapeHtml(neg.id);
+      return `
+      <div class="card-surface p-4 sm:p-5 ${m.isPaidOff ? 'bg-emerald-50/40 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-500/35' : m.isNearPayoff ? 'border-amber-300 dark:border-amber-500/45 bg-amber-50/40 dark:bg-amber-950/20' : ''}">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="space-y-2 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
+          <div class="space-y-2.5 flex-1 min-w-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               ${!m.isPaidOff ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-700 text-white">#${idx + 1} Prioridade</span>` : ''}
-              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(neg.creditor)}</h3>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(neg.creditor)}</h3>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escapeHtml(neg.owner)}</span>
               ${m.isPaidOff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950">QUITADA!</span>` : ''}
               ${m.isNearPayoff ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white dark:text-slate-950">PERTO DE QUITAR — ANTECIPE!</span>` : ''}
@@ -1536,26 +1653,26 @@ function renderNegociacoesTab(appState) {
               ` : (!m.isPaidOff ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Sem vencimento</span>` : '')}
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Original &rarr; Acordo</span>
-                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(neg.originalAmount)} &rarr; ${formatBRL(neg.negotiatedAmount)}</strong>
-                <span class="block text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">-${m.discountPct.toFixed(0)}% desconto</span>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] sm:text-xs">
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2 min-w-0">
+                <span class="text-slate-500 dark:text-slate-400 block truncate">Original &rarr; Acordo</span>
+                <strong class="text-slate-900 dark:text-slate-100 tabular-nums break-words">${formatBRL(neg.originalAmount)} &rarr; ${formatBRL(neg.negotiatedAmount)}</strong>
+                <span class="block text-[10px] sm:text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">-${m.discountPct.toFixed(0)}% desconto</span>
               </div>
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Parcela Mensal</span>
-                <strong class="text-slate-900 dark:text-slate-100">${formatBRL(m.installment)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.paidInstallments}/${neg.totalInstallments} pagas${!m.isPaidOff && m.dueInfo && m.dueInfo.dueDay ? ` &bull; dia ${m.dueInfo.dueDay}` : ''}</span>
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2 min-w-0">
+                <span class="text-slate-500 dark:text-slate-400 block truncate">Parcela Mensal</span>
+                <strong class="text-slate-900 dark:text-slate-100 tabular-nums">${formatBRL(m.installment)}</strong>
+                <span class="block text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">${neg.paidInstallments}/${neg.totalInstallments} pagas${!m.isPaidOff && m.dueInfo && m.dueInfo.dueDay ? ` &bull; dia ${m.dueInfo.dueDay}` : ''}</span>
               </div>
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Juros (${neg.interestRate}% a.m.) + IOF</span>
-                <strong class="text-rose-700 dark:text-rose-400">${formatBRL(m.totalInterest)} + ${formatBRL(m.iof)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${neg.hasIof ? 'Com IOF 0,38%+diário' : 'Sem IOF'}</span>
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2 min-w-0">
+                <span class="text-slate-500 dark:text-slate-400 block truncate">Juros (${neg.interestRate}%) + IOF</span>
+                <strong class="text-rose-700 dark:text-rose-400 tabular-nums break-words">${formatBRL(m.totalInterest)} + ${formatBRL(m.iof)}</strong>
+                <span class="block text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">${neg.hasIof ? 'Com IOF 0,38%+diário' : 'Sem IOF'}</span>
               </div>
-              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2">
-                <span class="text-slate-500 dark:text-slate-400 block">Saldo Restante</span>
-                <strong class="${m.isPaidOff ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(m.remainingBalance)}</strong>
-                <span class="block text-[11px] text-slate-500 dark:text-slate-400">${m.remainingInstallments}x restantes${!m.isPaidOff && m.dueInfo && m.dueInfo.lastDueDate ? ` &bull; até ${escapeHtml(m.dueInfo.lastDueBR)}` : ''}</span>
+              <div class="bg-white/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2 min-w-0">
+                <span class="text-slate-500 dark:text-slate-400 block truncate">Saldo Restante</span>
+                <strong class="tabular-nums ${m.isPaidOff ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">${formatBRL(m.remainingBalance)}</strong>
+                <span class="block text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">${m.remainingInstallments}x rest.${!m.isPaidOff && m.dueInfo && m.dueInfo.lastDueDate ? ` &bull; até ${escapeHtml(m.dueInfo.lastDueBR)}` : ''}</span>
               </div>
             </div>
 
@@ -1567,32 +1684,33 @@ function renderNegociacoesTab(appState) {
 
             ${m.isNearPayoff ? `
               <p class="text-xs text-amber-900 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2">
-                <strong>Dica:</strong> Falta muito pouco (${m.remainingInstallments}x de ${formatBRL(m.installment)}). Tente quitar à vista no portal do Serasa para pedir abatimento dos juros proporcionais e liberar <strong class="text-emerald-800 dark:text-emerald-300">${formatBRL(m.installment)}/mês</strong> imediatamente para a próxima dívida ou para os R$ 250 da conta conjunta!
+                <strong>Dica:</strong> Falta muito pouco (${m.remainingInstallments}x de ${formatBRL(m.installment)}). Tente quitar à vista no portal do Serasa para pedir abatimento dos juros proporcionais e liberar <strong class="text-emerald-800 dark:text-emerald-300">${formatBRL(m.installment)}/mês</strong> imediatamente para a próxima dívida ou para os ${formatBRL(goalVal)} da conta conjunta!
               </p>
             ` : ''}
           </div>
 
-          <div class="flex flex-row lg:flex-col items-center lg:items-end justify-end gap-2 shrink-0">
+          <div class="flex flex-row flex-wrap lg:flex-col items-center lg:items-end justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800/80">
             ${!m.isPaidOff ? `
-              <button type="button" data-action="pay-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition">
+              <button type="button" data-action="pay-negotiation" data-id="${safeId}" class="px-3 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition cursor-pointer">
                 Pagar 1 Parcela
               </button>
-              <button type="button" data-action="settle-negotiation" data-id="${neg.id}" class="px-3 py-2 rounded-xl bg-amber-500 dark:bg-amber-400 hover:bg-amber-600 dark:hover:bg-amber-300 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition">
+              <button type="button" data-action="settle-negotiation" data-id="${safeId}" class="px-3 py-2 rounded-xl bg-amber-500 dark:bg-amber-400 hover:bg-amber-600 dark:hover:bg-amber-300 text-white dark:text-slate-950 text-xs font-bold shadow-sm transition cursor-pointer">
                 Quitar Tudo
               </button>
             ` : ''}
             <div class="flex items-center gap-1">
-              <button type="button" data-action="edit-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
+              <button type="button" data-action="edit-negotiation" data-id="${safeId}" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Editar">
                 <i data-lucide="pencil" class="w-4 h-4"></i>
               </button>
-              <button type="button" data-action="delete-negotiation" data-id="${neg.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Excluir">
+              <button type="button" data-action="delete-negotiation" data-id="${safeId}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Excluir">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
         </div>
       </div>
-    `).join('');
+      `;
+    }).join('');
   }
 }
 
@@ -1762,25 +1880,25 @@ function renderNotificacoesTab(appState) {
   const kpiEl = document.getElementById('notifKpiGrid');
   if (kpiEl) {
     kpiEl.innerHTML = `
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Parcelas Ativas</span>
-        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${installmentItems.length}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${formatBRL(totalMonthlyInstallments)}/mês no total</p>
+      <div class="card-surface p-3.5 sm:p-4">
+        <span class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 block truncate">Parcelas Ativas</span>
+        <p class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">${installmentItems.length}</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums truncate">${formatBRL(totalMonthlyInstallments)}/mês</p>
       </div>
-      <div class="card-surface p-4 border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/25">
-        <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Próximo Venc. (Serasa)</span>
-        <p class="text-xl font-extrabold text-indigo-900 dark:text-indigo-200 mt-1">${nextSerasaDue ? escapeHtml(nextSerasaDue.dueDateLabel) : 'Sem data'}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${nextSerasaDue ? escapeHtml(nextSerasaDue.title) : 'Nenhuma parcela Serasa com data'}</p>
+      <div class="card-surface p-3.5 sm:p-4 border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/25">
+        <span class="text-[11px] sm:text-xs font-semibold text-indigo-700 dark:text-indigo-300 block truncate">Próx. Venc. (Serasa)</span>
+        <p class="text-lg sm:text-xl font-extrabold text-indigo-900 dark:text-indigo-200 mt-1 tabular-nums truncate">${nextSerasaDue ? escapeHtml(nextSerasaDue.dueDateLabel) : 'Sem data'}</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${nextSerasaDue ? escapeHtml(nextSerasaDue.title) : 'Nenhuma com data'}</p>
       </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-amber-700 dark:text-amber-300">Perto de Quitar (&le; 2x)</span>
-        <p class="text-xl font-extrabold text-amber-700 dark:text-amber-300 mt-1">${nearPayoffCount}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Foco para liberar caixa</p>
+      <div class="card-surface p-3.5 sm:p-4">
+        <span class="text-[11px] sm:text-xs font-semibold text-amber-700 dark:text-amber-300 block truncate">Perto de Quitar (&le; 2x)</span>
+        <p class="text-lg sm:text-xl font-extrabold text-amber-700 dark:text-amber-300 mt-1 tabular-nums">${nearPayoffCount}</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Foco p/ liberar caixa</p>
       </div>
-      <div class="card-surface p-4">
-        <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Alterações Registradas</span>
-        <p class="text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">${allLogs.length}${unreadCount > 0 ? ` <span class="text-xs font-bold text-rose-600 dark:text-rose-400">(${unreadCount} novas)</span>` : ''}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${lastLog ? `Última por ${escapeHtml(lastLog.actor)}` : 'Nenhuma alteração ainda'}</p>
+      <div class="card-surface p-3.5 sm:p-4">
+        <span class="text-[11px] sm:text-xs font-semibold text-emerald-700 dark:text-emerald-300 block truncate">Alterações</span>
+        <p class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">${allLogs.length}${unreadCount > 0 ? ` <span class="text-[11px] font-bold text-rose-600 dark:text-rose-400">(${unreadCount} novas)</span>` : ''}</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${lastLog ? `Última por ${escapeHtml(lastLog.actor)}` : 'Nenhuma ainda'}</p>
       </div>
     `;
   }

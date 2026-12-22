@@ -34,7 +34,10 @@ function formatBRL(value) {
 
 function parseMoney(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  const cleaned = String(value ?? '').trim().replace(/\s+/g, '');
+  const cleaned = String(value ?? '')
+    .trim()
+    .replace(/R\$/gi, '')
+    .replace(/[^\d.,-]/g, '');
   if (!cleaned) return 0;
   const normalized = cleaned.includes(',') && cleaned.includes('.')
     ? cleaned.replace(/\./g, '').replace(',', '.')
@@ -50,6 +53,14 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function sanitizeImageSrc(src) {
+  const s = String(src || '').trim();
+  if (!s) return '';
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+  if (/^[a-zA-Z0-9._/-]+\.(png|jpe?g|webp|gif|svg)$/i.test(s)) return s;
+  return '';
 }
 
 function getDefaultMonthKey() {
@@ -336,8 +347,23 @@ function computeExpenseInterestIof(exp, monthKey) {
   return { monthlyInterestIof, totalRemaining, totalIof, totalInterest };
 }
 
+function isNegotiationActiveInMonth(neg, monthKey, fallbackStartMonth, precomputedMetrics) {
+  const m = precomputedMetrics || computeNegotiationMetrics(neg);
+  if (m.isPaidOff || m.remainingInstallments <= 0) return false;
+  const targetKey = /^\d{4}-\d{2}$/.test(String(monthKey || '')) ? String(monthKey) : MIN_MONTH_KEY;
+  const startKey = (neg && isValidIsoDate(neg.nextDueDate))
+    ? String(neg.nextDueDate).slice(0, 7)
+    : (/^\d{4}-\d{2}$/.test(String(fallbackStartMonth || '')) ? String(fallbackStartMonth) : MIN_MONTH_KEY);
+  const elapsed = diffMonths(startKey, targetKey);
+  return elapsed >= 0 && elapsed < m.remainingInstallments;
+}
+
 function computeSnapshot(appState, overrideMonthKey) {
-  const monthKey = clampMonthKey(overrideMonthKey || appState.activeMonth || getDefaultMonthKey());
+  const rawOverride = String(overrideMonthKey || '').trim();
+  const monthKey = /^\d{4}-\d{2}$/.test(rawOverride)
+    ? rawOverride
+    : clampMonthKey(appState.activeMonth || getDefaultMonthKey());
+  const baseStartMonth = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
   const { incomes, expenses, negotiations } = getFilteredData(appState);
   const totalIncome = incomes.reduce((acc, i) => acc + getIncomeAmountForMonth(i, monthKey), 0);
 
@@ -374,7 +400,7 @@ function computeSnapshot(appState, overrideMonthKey) {
 
   negotiations.forEach(neg => {
     const m = computeNegotiationMetrics(neg);
-    if (!m.isPaidOff) {
+    if (isNegotiationActiveInMonth(neg, monthKey, baseStartMonth, m)) {
       serasaMonthlyTotal += m.installment;
       monthlyInterestIof += m.monthlyExtraAvg;
     }
@@ -412,6 +438,11 @@ function compute12MonthProjection(appState) {
     : Math.round(appState.settings.investmentGoal / 2);
 
   const startKey = clampMonthKey(appState.activeMonth || getDefaultMonthKey());
+  const precomputedNegs = negotiations.map(neg => ({
+    neg,
+    m: computeNegotiationMetrics(neg)
+  })).filter(item => !item.m.isPaidOff);
+
   const rows = [];
   let accumulatedInvestment = 0;
   let firstGreenMonth = null;
@@ -427,9 +458,8 @@ function compute12MonthProjection(appState) {
       outflow += getExpenseAmountForMonth(exp, monthKey);
     });
 
-    negotiations.forEach(neg => {
-      const nm = computeNegotiationMetrics(neg);
-      if (m < nm.remainingInstallments) {
+    precomputedNegs.forEach(({ neg, m: nm }) => {
+      if (isNegotiationActiveInMonth(neg, monthKey, startKey, nm)) {
         outflow += nm.installment;
       }
     });
