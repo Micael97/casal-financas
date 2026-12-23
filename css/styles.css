@@ -31,12 +31,14 @@ input,
   touch-action: manipulation;
 }
 
-/* Evita zoom automático no iOS Safari em inputs de modais */
+/* Evita zoom automático no iOS Safari em inputs de modais e formulários (sem estourar selects de filtro) */
 @media (max-width: 639px) {
-  html:not(.force-desktop-mode) input[type="text"],
-  html:not(.force-desktop-mode) input[type="number"],
-  html:not(.force-desktop-mode) input[type="date"],
-  html:not(.force-desktop-mode) select {
+  html:not(.force-desktop-mode) #modalForm input[type="text"],
+  html:not(.force-desktop-mode) #modalForm input[type="number"],
+  html:not(.force-desktop-mode) #modalForm input[type="date"],
+  html:not(.force-desktop-mode) #modalForm select,
+  html:not(.force-desktop-mode) #tab-meta input[type="number"],
+  html:not(.force-desktop-mode) #tab-compras input[type="number"] {
     font-size: 16px;
   }
 }

@@ -26,15 +26,15 @@
     })();
   </script>
   <title>Finanças do Casal — Micael &amp; Adria</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2027-19" />
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2027-19" />
-  <link rel="manifest" href="manifest.webmanifest?v=2027-19" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2027-20" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2027-20" />
+  <link rel="manifest" href="manifest.webmanifest?v=2027-20" />
   <meta name="theme-color" content="#059669" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Finanças" />
-  <link rel="apple-touch-icon" href="icon-512.png?v=2027-19" />
+  <link rel="apple-touch-icon" href="icon-512.png?v=2027-20" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -44,22 +44,22 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="css/styles.css?v=2027-19" />
+  <link rel="stylesheet" href="css/styles.css?v=2027-20" />
 </head>
 <body class="min-h-screen flex flex-col">
 
   <!-- Cabeçalho Superior (Marca + Controles, compacto no celular e alinhado no PC) -->
   <header class="bg-white/95 dark:bg-[#0d1321]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800/80">
-    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3 space-y-2.5">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 space-y-2.5">
       <!-- Linha 1: Marca + Ações Utilitárias -->
-      <div class="flex items-center justify-between gap-2 sm:gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4">
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button id="btnBrandCrest" type="button" title="Ver brasão ampliado" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shrink-0 p-1 hover:scale-105 active:scale-95 transition cursor-pointer overflow-hidden">
             <img src="brasao-casal.png" alt="Brasão Lima &amp; Sousa" class="w-full h-full object-contain drop-shadow-sm" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');" />
             <i data-lucide="shield-check" class="w-5 h-5 hidden"></i>
           </button>
           <div class="min-w-0">
-            <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-tight truncate">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-tight truncate">
               Finanças do Casal
             </h1>
             <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium leading-snug truncate mt-0.5">
@@ -69,7 +69,7 @@
         </div>
 
         <!-- Botões Utilitários -->
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
           <button id="btnInstallApp" type="button" title="Instalar Finanças do Casal no PC ou celular" class="hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700 dark:hover:bg-emerald-400 dark:text-slate-950 shadow-sm transition cursor-pointer">
             <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">Instalar</span>
@@ -180,7 +180,7 @@
   </div>
 
   <!-- Conteúdo Principal -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
 
     <!-- Aviso de Salvamento Automático -->
     <div id="demoBanner" class="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-500/30 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-sky-900 dark:text-sky-200">
@@ -343,7 +343,7 @@
     <!-- ABA 2: DESPESAS CASAL -->
     <section id="tab-despesas" class="tab-panel hidden space-y-5 sm:space-y-6 fade-in">
       <!-- Cartões do Casal (Sicredi, Neon, Mercado Pago) -->
-      <div class="card-surface p-4 sm:p-5">
+      <div class="card-surface p-3 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
@@ -361,11 +361,11 @@
             </button>
           </div>
         </div>
-        <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4"></div>
       </div>
 
       <!-- Despesas & Dívidas Mensais -->
-      <div class="card-surface p-4 sm:p-5">
+      <div class="card-surface p-3 sm:p-5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
@@ -378,24 +378,24 @@
           <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap">
             <div class="relative col-span-2 sm:flex-initial sm:min-w-[180px]">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input id="expenseSearchInput" type="text" placeholder="Pesquisar despesa..." autocomplete="off" class="w-full sm:w-48 h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <input id="expenseSearchInput" type="text" placeholder="Pesquisar despesa..." autocomplete="off" class="w-full sm:w-48 h-10 sm:h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               <button id="btnClearExpenseSearch" type="button" title="Limpar pesquisa" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <select id="expenseCategoryFilter" class="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="all">Todas categorias</option>
+            <select id="expenseCategoryFilter" aria-label="Filtrar por categoria" class="w-full min-w-0 sm:w-auto h-10 sm:h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="all">Categorias</option>
               <option value="Fixa">Fixas</option>
               <option value="Variável">Variáveis</option>
-              <option value="Dívida">Dívidas Parceladas</option>
+              <option value="Dívida">Dívidas</option>
             </select>
-            <select id="expensePaymentFilter" class="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="all">Todos pagamentos</option>
+            <select id="expensePaymentFilter" aria-label="Filtrar por forma de pagamento" class="w-full min-w-0 sm:w-auto h-10 sm:h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="all">Pagamentos</option>
               <option value="Cartão">Cartão</option>
               <option value="Pix">Pix</option>
               <option value="Boleto">Boleto</option>
             </select>
-            <button id="btnAddExpense" type="button" class="col-span-2 sm:col-span-1 h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition whitespace-nowrap cursor-pointer">
+            <button id="btnAddExpense" type="button" class="col-span-2 sm:col-span-1 h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition whitespace-nowrap cursor-pointer">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Nova Despesa / Dívida</span>
             </button>
@@ -430,7 +430,7 @@
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="mesKpiGrid"></div>
 
       <!-- Comparativo de Faturas dos Cartões (Mês Atual vs Próximo Mês) -->
-      <div class="card-surface p-4 sm:p-5">
+      <div class="card-surface p-3 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
@@ -440,7 +440,7 @@
             <p class="text-xs text-slate-500 dark:text-slate-400">Veja quanto muda de uma fatura para a próxima — toque no cartão para marcar tudo como pago</p>
           </div>
         </div>
-        <div id="mesCardsComparison" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        <div id="mesCardsComparison" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4"></div>
       </div>
 
       <!-- Gráficos em Linha (Valores de Cada Mês) -->
@@ -799,19 +799,19 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Scripts subdivididos (ordem importante) -->
-  <script src="js/finance.js?v=2027-19"></script>
-  <script src="js/data.js?v=2027-19"></script>
-  <script src="js/charts.js?v=2027-19"></script>
-  <script src="js/ui.js?v=2027-19"></script>
-  <script src="js/app.js?v=2027-19"></script>
-  <script src="js/firebase.js?v=2027-19"></script>
+  <script src="js/finance.js?v=2027-20"></script>
+  <script src="js/data.js?v=2027-20"></script>
+  <script src="js/charts.js?v=2027-20"></script>
+  <script src="js/ui.js?v=2027-20"></script>
+  <script src="js/app.js?v=2027-20"></script>
+  <script src="js/firebase.js?v=2027-20"></script>
 
   <!-- Registro PWA + Modo PC / Modo Celular -->
   <script>
     (function () {
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('./sw.js?v=2027-19').catch(function () {});
+          navigator.serviceWorker.register('./sw.js?v=2027-20').catch(function () {});
         });
       }
 
