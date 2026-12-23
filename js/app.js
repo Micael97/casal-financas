@@ -356,13 +356,62 @@ function openCardModal(existing = null) {
   document.getElementById('modalCardBankSelect')?.addEventListener('change', updatePreview);
 }
 
+function formatOwnerCardsGroupLabel(owner) {
+  return owner === 'Casal' ? 'Cartões do Casal' : `Cartões de ${owner}`;
+}
+
+function buildCardSelectOptionsHtml(cards, preferredOwner, selectedCardId, config = {}) {
+  const owner = preferredOwner || 'Casal';
+  const sorted = typeof sortCardsByOwner === 'function' ? sortCardsByOwner(cards, owner) : [...(cards || [])];
+  const emptyLabel = config.emptyLabel || 'Outro / Não vinculado';
+  const activeKey = config.activeKey || clampMonthKey(state.activeMonth || getDefaultMonthKey());
+  const showFreeLimit = Boolean(config.showFreeLimit);
+
+  const renderOption = c => {
+    const ownerTag = c.owner ? ` • ${c.owner}` : '';
+    const detail = showFreeLimit
+      ? `Livre: ${formatBRL(computeCardUsage(c, state.expenses, activeKey).remainingBankLimit)}`
+      : `Limite ${formatBRL(c.bankLimit)}`;
+    return `<option value="${escapeHtml(c.id)}" ${String(c.id) === String(selectedCardId) ? 'selected' : ''}>${escapeHtml(c.name)}${escapeHtml(ownerTag)} (${detail})</option>`;
+  };
+
+  const ownCards = sorted.filter(c => c.owner === owner);
+  const otherCards = sorted.filter(c => c.owner !== owner);
+  let html = '';
+
+  if (ownCards.length > 0 && otherCards.length > 0) {
+    html += `<optgroup label="${escapeHtml(formatOwnerCardsGroupLabel(owner))}">${ownCards.map(renderOption).join('')}</optgroup>`;
+    html += `<optgroup label="Outros cartões">${otherCards.map(renderOption).join('')}</optgroup>`;
+  } else if (ownCards.length > 0) {
+    html += `<optgroup label="${escapeHtml(formatOwnerCardsGroupLabel(owner))}">${ownCards.map(renderOption).join('')}</optgroup>`;
+  } else if (otherCards.length > 0) {
+    html += otherCards.map(renderOption).join('');
+  }
+
+  html += `<option value="" ${!selectedCardId ? 'selected' : ''}>${escapeHtml(emptyLabel)}</option>`;
+  return html;
+}
+
+function buildOwnerCardHintText(cards, owner) {
+  const ownCards = (cards || []).filter(c => c.owner === owner);
+  if (ownCards.length === 0) return '';
+  const names = ownCards.map(c => c.name).join(', ');
+  return `${owner} — ${names}`;
+}
+
 function openExpenseModal(existing = null) {
   const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
   const nextKey = shiftMonthKey(activeKey, 1);
   const activeLabel = formatMonthLabel(activeKey, false);
   const cat = existing?.category || 'Variável';
   const method = existing?.paymentMethod || 'Pix';
-  const selectedCardId = existing?.cardId || (state.cards[0]?.id || '');
+  const initialOwner = existing?.owner || state.activeProfile || 'Casal';
+  const sortedInitialCards = typeof sortCardsByOwner === 'function'
+    ? sortCardsByOwner(state.cards || [], initialOwner)
+    : (state.cards || []);
+  const selectedCardId = existing
+    ? (existing.cardId || '')
+    : (sortedInitialCards[0]?.id || '');
 
   const isExistingSingleMonth = Boolean(
     existing && !existing.isDebt && existing.startMonth && existing.endMonth && existing.startMonth === existing.endMonth
@@ -377,9 +426,11 @@ function openExpenseModal(existing = null) {
     ? existing.monthlyAmounts[nextKey]
     : '';
 
-  const cardOptions = (state.cards || []).map(c =>
-    `<option value="${escapeHtml(c.id)}" ${c.id === selectedCardId ? 'selected' : ''}>${escapeHtml(c.name)} (Limite ${formatBRL(c.bankLimit)})</option>`
-  ).join('');
+  const cardOptions = buildCardSelectOptionsHtml(state.cards || [], initialOwner, selectedCardId, {
+    emptyLabel: 'Outro / Não vinculado',
+    activeKey
+  });
+  const initialOwnerCardHint = buildOwnerCardHintText(state.cards || [], initialOwner);
 
   const monthOptions = getAvailableMonthKeys().map(mk =>
     `<option value="${mk}" ${mk === nextKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
@@ -428,9 +479,11 @@ function openExpenseModal(existing = null) {
       </div>
 
       <div id="modalCardWrapper" class="${method === 'Cartão' ? '' : 'hidden'}">
-        <label class="${LABEL_CLS}">Qual Cartão?</label>
-        <select name="cardId" class="${INPUT_CLS}">
-          <option value="">Outro / Não vinculado</option>
+        <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
+          <label for="modalCardSelect" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Qual Cartão?</label>
+          <span id="modalCardOwnerHint" class="text-[11px] font-medium text-purple-700 dark:text-purple-300 ${initialOwnerCardHint ? '' : 'hidden'}">${escapeHtml(initialOwnerCardHint)}</span>
+        </div>
+        <select id="modalCardSelect" name="cardId" class="${INPUT_CLS}">
           ${cardOptions}
         </select>
       </div>
@@ -610,10 +663,42 @@ function openExpenseModal(existing = null) {
   // Mostrar/ocultar seletor de cartão
   const pmSel = document.getElementById('modalPaymentMethod');
   const cardWrap = document.getElementById('modalCardWrapper');
+  const cardSel = document.getElementById('modalCardSelect');
+  const cardOwnerHint = document.getElementById('modalCardOwnerHint');
+  const ownerSel = document.querySelector('#modalForm select[name="owner"]');
+
+  const syncExpenseCardsForOwner = (preferOwnSelection) => {
+    if (!cardSel || !ownerSel) return;
+    const chosenOwner = ownerSel.value || 'Casal';
+    const allCards = state.cards || [];
+    const currentId = cardSel.value;
+    const currentCard = allCards.find(c => String(c.id) === String(currentId));
+    const ownCards = allCards.filter(c => c.owner === chosenOwner);
+
+    let nextSelectedId = currentId;
+    if (preferOwnSelection && ownCards.length > 0 && (!currentCard || currentCard.owner !== chosenOwner)) {
+      nextSelectedId = ownCards[0].id;
+    }
+
+    cardSel.innerHTML = buildCardSelectOptionsHtml(allCards, chosenOwner, nextSelectedId, {
+      emptyLabel: 'Outro / Não vinculado',
+      activeKey
+    });
+
+    if (cardOwnerHint) {
+      const hintText = buildOwnerCardHintText(allCards, chosenOwner);
+      cardOwnerHint.textContent = hintText;
+      cardOwnerHint.classList.toggle('hidden', !hintText);
+    }
+  };
+
   if (pmSel && cardWrap) {
     pmSel.addEventListener('change', () => {
       cardWrap.classList.toggle('hidden', pmSel.value !== 'Cartão');
     });
+  }
+  if (ownerSel && cardSel) {
+    ownerSel.addEventListener('change', () => syncExpenseCardsForOwner(true));
   }
 
   // Alternar blocos visíveis conforme Categoria (Fixa / Variável / Dívida)
@@ -909,14 +994,18 @@ function openPurchaseModal(existing = null) {
 function openBuyPurchaseCardModal(purchase) {
   const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
   const cards = state.cards || [];
+  const initialOwner = purchase.owner || state.activeProfile || 'Casal';
+  const sortedCards = typeof sortCardsByOwner === 'function' ? sortCardsByOwner(cards, initialOwner) : cards;
   const defaultCardId = purchase.purchaseCardId && cards.some(c => c.id === purchase.purchaseCardId)
     ? purchase.purchaseCardId
-    : (cards[0]?.id || '');
+    : (sortedCards[0]?.id || '');
 
-  const cardOptions = cards.map(c => {
-    const usage = computeCardUsage(c, state.expenses, activeKey);
-    return `<option value="${escapeHtml(c.id)}" ${c.id === defaultCardId ? 'selected' : ''}>${escapeHtml(c.name)} (Livre: ${formatBRL(usage.remainingBankLimit)})</option>`;
-  }).join('');
+  const cardOptions = buildCardSelectOptionsHtml(cards, initialOwner, defaultCardId, {
+    emptyLabel: 'Outro / Cartão não cadastrado',
+    activeKey,
+    showFreeLimit: true
+  });
+  const initialOwnerCardHint = buildOwnerCardHintText(cards, initialOwner);
 
   const monthOptions = getAvailableMonthKeys(activeKey).map(mk =>
     `<option value="${mk}" ${mk === activeKey ? 'selected' : ''}>${formatMonthLabel(mk, true)}</option>`
@@ -930,10 +1019,12 @@ function openBuyPurchaseCardModal(purchase) {
       </div>
 
       <div>
-        <label class="${LABEL_CLS}">Qual Cartão?</label>
+        <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
+          <label for="buyCardSelect" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Qual Cartão?</label>
+          <span id="buyCardOwnerHint" class="text-[11px] font-medium text-purple-700 dark:text-purple-300 ${initialOwnerCardHint ? '' : 'hidden'}">${escapeHtml(initialOwnerCardHint)}</span>
+        </div>
         <select id="buyCardSelect" name="cardId" class="${INPUT_CLS}">
-          ${cards.length > 0 ? cardOptions : ''}
-          <option value="" ${cards.length === 0 ? 'selected' : ''}>Outro / Cartão não cadastrado</option>
+          ${cardOptions}
         </select>
       </div>
 
@@ -1227,6 +1318,33 @@ function openBuyPurchaseCardModal(purchase) {
     if (downInput) downInput.value = useVal;
     updateBuyCardPreview();
   });
+
+  const buyOwnerSel = document.querySelector('#modalForm select[name="owner"]');
+  const buyCardSel = document.getElementById('buyCardSelect');
+  const buyCardOwnerHint = document.getElementById('buyCardOwnerHint');
+  if (buyOwnerSel && buyCardSel) {
+    buyOwnerSel.addEventListener('change', () => {
+      const chosenOwner = buyOwnerSel.value || 'Casal';
+      const allCards = state.cards || [];
+      const currentId = buyCardSel.value;
+      const currentCard = allCards.find(c => String(c.id) === String(currentId));
+      const ownCards = allCards.filter(c => c.owner === chosenOwner);
+      const nextSelectedId = (ownCards.length > 0 && (!currentCard || currentCard.owner !== chosenOwner))
+        ? ownCards[0].id
+        : currentId;
+      buyCardSel.innerHTML = buildCardSelectOptionsHtml(allCards, chosenOwner, nextSelectedId, {
+        emptyLabel: 'Outro / Cartão não cadastrado',
+        activeKey,
+        showFreeLimit: true
+      });
+      if (buyCardOwnerHint) {
+        const hintText = buildOwnerCardHintText(allCards, chosenOwner);
+        buyCardOwnerHint.textContent = hintText;
+        buyCardOwnerHint.classList.toggle('hidden', !hintText);
+      }
+      updateBuyCardPreview();
+    });
+  }
 
   ['buyCardSelect', 'buyCardPrice', 'buyCardInstallments', 'buyCardStartMonth', 'buyCardRate', 'buyCardDownPayment'].forEach(id => {
     const el = document.getElementById(id);

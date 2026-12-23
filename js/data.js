@@ -683,13 +683,36 @@ function matchesProfile(owner, activeProfile) {
   return owner === activeProfile;
 }
 
+function sortCardsByOwner(cards, preferredOwner) {
+  const list = Array.isArray(cards) ? [...cards] : [];
+  const owner = preferredOwner || 'Casal';
+  const orderMap = owner === 'Micael'
+    ? { Micael: 0, Casal: 1, Adria: 2 }
+    : owner === 'Adria'
+    ? { Adria: 0, Casal: 1, Micael: 2 }
+    : { Casal: 0, Micael: 1, Adria: 2 };
+
+  return list
+    .map((card, index) => ({ card, index }))
+    .sort((a, b) => {
+      const pa = Object.prototype.hasOwnProperty.call(orderMap, a.card?.owner) ? orderMap[a.card.owner] : 3;
+      const pb = Object.prototype.hasOwnProperty.call(orderMap, b.card?.owner) ? orderMap[b.card.owner] : 3;
+      if (pa !== pb) return pa - pb;
+      return a.index - b.index;
+    })
+    .map(entry => entry.card);
+}
+
 function getFilteredData(appState) {
   return {
     incomes: appState.incomes.filter(i => matchesProfile(i.owner, appState.activeProfile)),
     expenses: appState.expenses.filter(e => matchesProfile(e.owner, appState.activeProfile)),
     negotiations: appState.negotiations.filter(n => matchesProfile(n.owner, appState.activeProfile)),
     futurePurchases: appState.futurePurchases.filter(p => matchesProfile(p.owner, appState.activeProfile)),
-    cards: (appState.cards || []).filter(c => matchesProfile(c.owner, appState.activeProfile))
+    cards: sortCardsByOwner(
+      (appState.cards || []).filter(c => matchesProfile(c.owner, appState.activeProfile)),
+      appState.activeProfile
+    )
   };
 }
 
