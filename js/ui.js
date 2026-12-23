@@ -963,12 +963,49 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
     : (isLight ? 'text-emerald-800' : 'text-emerald-200');
   const borderAlertCls = u.isOverBank
     ? 'ring-2 ring-rose-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-950'
+    : u.isInvoicePaid
+    ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-white dark:ring-offset-slate-950'
     : u.isOverSafe
     ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-white dark:ring-offset-slate-950'
     : 'border border-black/10 dark:border-white/10';
   const showCardNameSeparately = theme.mark
     && card.name.trim().toLowerCase() !== theme.mark.trim().toLowerCase()
     && card.name.trim().toLowerCase() !== theme.label.trim().toLowerCase();
+
+  const cardActionTitle = u.activeLinkedCount === 0
+    ? `Nenhuma despesa ativa no cartão ${card.name} em ${activeLabel}`
+    : u.isInvoicePaid
+    ? `Fatura de ${activeLabel} paga — clique para desmarcar as ${u.activeLinkedCount} despesa${u.activeLinkedCount === 1 ? '' : 's'} deste cartão`
+    : `Clique no cartão para marcar todas as ${u.activeLinkedCount} despesa${u.activeLinkedCount === 1 ? '' : 's'} como pagas em ${activeLabel}`;
+
+  const paymentStatusRowHtml = u.activeLinkedCount === 0
+    ? `
+      <div class="flex items-center justify-between gap-2 text-[11px] pt-0.5">
+        <span class="${textSub} inline-flex items-center gap-1.5 truncate">
+          <i data-lucide="minus-circle" class="w-3.5 h-3.5 shrink-0 opacity-75 pointer-events-none"></i>
+          <span class="truncate">Sem lançamentos em ${escapeHtml(activeLabel)}</span>
+        </span>
+      </div>
+    `
+    : u.isInvoicePaid
+    ? `
+      <div class="flex items-center justify-between gap-2 text-[11px] pt-0.5">
+        <span class="inline-flex items-center gap-1.5 font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white shadow-sm shrink-0">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0 pointer-events-none"></i>
+          <span>FATURA PAGA (${u.paidCount}/${u.activeLinkedCount})</span>
+        </span>
+        <span class="${textSub} text-[10px] font-medium truncate">Toque p/ desmarcar</span>
+      </div>
+    `
+    : `
+      <div class="flex items-center justify-between gap-2 text-[11px] pt-0.5">
+        <span class="inline-flex items-center gap-1.5 font-bold px-2.5 py-0.5 rounded-full border backdrop-blur-sm shrink-0 ${pillCls}">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0 pointer-events-none"></i>
+          <span>${u.paidCount > 0 ? `${u.paidCount}/${u.activeLinkedCount} pagas` : `Pagar fatura (${u.activeLinkedCount})`}</span>
+        </span>
+        <span class="${textSub} text-[10px] font-medium truncate">Toque no cartão p/ pagar tudo</span>
+      </div>
+    `;
 
   const diffPillHtml = showMonthDiff ? `
     <span class="font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
@@ -998,7 +1035,7 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
     `);
 
   return `
-    <div class="bank-card ${isLight ? 'bank-card-light' : ''} ${borderAlertCls} ${textMain} p-3.5 sm:p-5 flex flex-col justify-between gap-3.5" style="background: ${theme.gradient};">
+    <div data-action="toggle-card-paid" data-id="${escapeHtml(card.id)}" role="button" tabindex="0" aria-pressed="${u.isInvoicePaid ? 'true' : 'false'}" aria-label="${escapeHtml(cardActionTitle)}" title="${escapeHtml(cardActionTitle)}" class="bank-card ${isLight ? 'bank-card-light' : ''} ${borderAlertCls} ${textMain} p-3.5 sm:p-5 flex flex-col justify-between gap-3.5 cursor-pointer select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2" style="background: ${theme.gradient};">
       ${renderCardWatermark(theme)}
       <div class="relative z-10 space-y-3">
         <!-- Topo do Cartão: Logo do Banco + Perfil + Ações -->
@@ -1034,7 +1071,7 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
         <div class="grid grid-cols-3 gap-1.5 sm:gap-2 text-xs">
           <div class="rounded-xl px-2 py-1.5 sm:px-2.5 sm:py-2 border backdrop-blur-sm min-w-0 ${tileCls}">
             <span class="${textSub} block text-[10px] truncate">Fatura ${escapeHtml(activeLabel)}</span>
-            <strong class="${textMain} text-[11px] sm:text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.monthlyCommitted)}</strong>
+            <strong class="${u.isInvoicePaid ? `${isLight ? 'text-emerald-800' : 'text-emerald-300'} line-through opacity-85` : textMain} text-[11px] sm:text-xs tabular-nums block truncate mt-0.5">${formatBRL(u.monthlyCommitted)}</strong>
           </div>
           <div class="rounded-xl px-2 py-1.5 sm:px-2.5 sm:py-2 border backdrop-blur-sm min-w-0 ${tileCls}">
             <span class="${textSub} block text-[10px] truncate">Próx. ${escapeHtml(nextLabel)}</span>
@@ -1056,6 +1093,9 @@ function renderBankCardHtml(card, appState, activeKey, options = {}) {
             <div class="h-1.5 rounded-full transition-all duration-300 ${barCls}" style="width: ${u.bankLimitPct}%"></div>
           </div>
         </div>
+
+        <!-- Status de Pagamento Rápido da Fatura -->
+        ${paymentStatusRowHtml}
       </div>
 
       <div class="relative z-10 pt-2.5 border-t ${isLight ? 'border-slate-900/15' : 'border-white/20'} flex items-center justify-between gap-2 text-[11px]">

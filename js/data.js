@@ -707,15 +707,23 @@ function computeCardUsage(card, allExpenses, monthKey) {
   let nextMonthCommitted = 0;
   let totalLimitUsed = 0;
   let activeCount = 0;
+  let activeLinkedCount = 0;
+  let paidCount = 0;
 
   linked.forEach(e => {
     const curVal = getExpenseAmountForMonth(e, activeKey);
     const nextVal = getExpenseAmountForMonth(e, nextKey);
+    const curActive = typeof isExpenseActiveInMonth === 'function' ? isExpenseActiveInMonth(e, activeKey) : (curVal > 0);
 
     if (curVal > 0) activeCount += 1;
+    if (curActive) {
+      activeLinkedCount += 1;
+      if (Array.isArray(e.paidMonths) && e.paidMonths.includes(activeKey)) {
+        paidCount += 1;
+      }
+    }
 
     if (e.isDebt) {
-      const curActive = typeof isExpenseActiveInMonth === 'function' ? isExpenseActiveInMonth(e, activeKey) : (curVal > 0);
       const nextActive = typeof isExpenseActiveInMonth === 'function' ? isExpenseActiveInMonth(e, nextKey) : (nextVal > 0);
       const curStatus = typeof getDebtStatusForMonth === 'function'
         ? getDebtStatusForMonth(e, activeKey)
@@ -738,11 +746,17 @@ function computeCardUsage(card, allExpenses, monthKey) {
   const remainingBankLimit = Math.max(0, card.bankLimit - totalLimitUsed);
   const bankLimitPct = card.bankLimit > 0 ? Math.min(100, (totalLimitUsed / card.bankLimit) * 100) : 0;
   const remainingSafeLimit = card.safeLimit > 0 ? card.safeLimit - monthlyCommitted : null;
+  const unpaidCount = Math.max(0, activeLinkedCount - paidCount);
+  const isInvoicePaid = activeLinkedCount > 0 && unpaidCount === 0;
 
   return {
     activeKey,
     nextKey,
     linkedCount: activeCount,
+    activeLinkedCount,
+    paidCount,
+    unpaidCount,
+    isInvoicePaid,
     monthlyCommitted,
     nextMonthCommitted,
     totalLimitUsed,

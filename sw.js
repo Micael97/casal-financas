@@ -1,20 +1,20 @@
 /* Service Worker — Finanças do Casal (PWA) */
-const CACHE_VERSION = 'financas-casal-v2027-18';
+const CACHE_VERSION = 'financas-casal-v2027-19';
 
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest?v=2027-18',
+  './manifest.webmanifest?v=2027-19',
   './brasao-casal.png',
-  './icon-192.png?v=2027-18',
-  './icon-512.png?v=2027-18',
-  './css/styles.css?v=2027-18',
-  './js/finance.js?v=2027-18',
-  './js/data.js?v=2027-18',
-  './js/charts.js?v=2027-18',
-  './js/ui.js?v=2027-18',
-  './js/app.js?v=2027-18',
-  './js/firebase.js?v=2027-18'
+  './icon-192.png?v=2027-19',
+  './icon-512.png?v=2027-19',
+  './css/styles.css?v=2027-19',
+  './js/finance.js?v=2027-19',
+  './js/data.js?v=2027-19',
+  './js/charts.js?v=2027-19',
+  './js/ui.js?v=2027-19',
+  './js/app.js?v=2027-19',
+  './js/firebase.js?v=2027-19'
 ];
 
 self.addEventListener('install', (event) => {

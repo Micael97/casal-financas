@@ -1421,6 +1421,58 @@ function openJointDepositModal(mode = 'add') {
   });
 }
 
+function toggleCardExpensesPaid(cardId) {
+  const card = (state.cards || []).find(c => String(c.id) === String(cardId));
+  if (!card) return;
+
+  const activeKey = clampMonthKey(state.activeMonth || getDefaultMonthKey());
+  const activeLabel = formatMonthLabel(activeKey, false);
+
+  const activeLinked = (state.expenses || []).filter(e =>
+    e.paymentMethod === 'Cartão'
+    && String(e.cardId || '') === String(card.id)
+    && isExpenseActiveInMonth(e, activeKey)
+  );
+
+  if (activeLinked.length === 0) {
+    showToast(`Nenhuma despesa ativa no cartão "${card.name}" em ${activeLabel}.`);
+    return;
+  }
+
+  const allPaid = activeLinked.every(e => Array.isArray(e.paidMonths) && e.paidMonths.includes(activeKey));
+  const markAsPaid = !allPaid;
+  const targetIds = new Set(activeLinked.map(e => String(e.id)));
+  const totalAmount = activeLinked.reduce((sum, e) => sum + getExpenseAmountForMonth(e, activeKey), 0);
+
+  state.expenses = state.expenses.map(x => {
+    if (!targetIds.has(String(x.id))) return x;
+    const paid = Array.isArray(x.paidMonths) ? [...x.paidMonths] : [];
+    if (markAsPaid) {
+      return { ...x, paidMonths: Array.from(new Set([...paid, activeKey])) };
+    }
+    return { ...x, paidMonths: paid.filter(m => m !== activeKey) };
+  });
+
+  const count = activeLinked.length;
+  const expLabel = count === 1 ? '1 despesa' : `${count} despesas`;
+
+  logActivity({
+    category: 'cartao',
+    action: 'payment',
+    title: markAsPaid
+      ? `Pagou fatura do cartão (${activeLabel}): ${card.name}`
+      : `Desmarcou fatura do cartão (${activeLabel}): ${card.name}`,
+    details: `${expLabel} • Total ${formatBRL(totalAmount)}`,
+    owner: card.owner || state.activeProfile
+  });
+
+  commitAndRender(
+    markAsPaid
+      ? `Cartão "${card.name}" pago em ${activeLabel}! (${expLabel} marcada${count === 1 ? '' : 's'} como paga${count === 1 ? '' : 's'})`
+      : `Pagamento do cartão "${card.name}" desmarcado em ${activeLabel}.`
+  );
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   // Recuperação automática do IndexedDB caso localStorage tenha sido limpo pelo navegador
   try {
@@ -1862,6 +1914,8 @@ document.addEventListener('DOMContentLoaded', () => {
           commitAndRender('Cartão removido.');
         }
       );
+    } else if (action === 'toggle-card-paid') {
+      toggleCardExpensesPaid(id);
     } else if (action === 'edit-expense') {
       const item = state.expenses.find(x => x.id === id);
       if (item) openExpenseModal(item);
@@ -2038,6 +2092,17 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       commitAndRender('Dívida quitada! Fluxo mensal liberado.');
     }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const targetEl = e.target && typeof e.target.closest === 'function' ? e.target : null;
+    if (!targetEl) return;
+    if (targetEl.closest('button, a, input, select, textarea')) return;
+    const cardEl = targetEl.closest('[data-action="toggle-card-paid"]');
+    if (!cardEl) return;
+    e.preventDefault();
+    toggleCardExpensesPaid(cardEl.dataset.id);
   });
 
   renderAll();
